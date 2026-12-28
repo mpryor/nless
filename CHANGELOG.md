@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0 (2026-12-28)
+
+### Feat
+
+- YAML is read as rows. One document, as from `kubectl get pod NAME -o yaml`, is a row for each value with its full path (`spec.containers[0].image`), where it was split at its spaces with lines left out. Several documents, as from `helm template`, are a row each, and so are the entries of a list. Text that only looks like YAML is still read as it was
+- `yaml` is a delimiter: the status bar names it, `D` lists it first where the text is YAML, and `-d yaml` reads lines that nless does not take for YAML by itself. Sessions, recipes and agents can name it too
+- a Kubernetes list (`kubectl get pods -o json` or `-o yaml`) is a row for each item, not one row for the list
+
+### Fix
+
+- `D` → `raw` on JSON written over several lines shows the text as it was written, not the JSON lines made from it
+- a large JSON object, or one that took more than two seconds to arrive, was shown as raw lines; it is now waited for, and read in a fraction of the time
+
 ## 2.2.1 (2026-12-28)
 
 ### Fix

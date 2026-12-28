@@ -5,7 +5,8 @@
 //! line; undecodable bytes are dropped (`errors="ignore"`); a byte order
 //! mark at the start is removed; a final line without a newline counts.
 //! A JSON document spread over many lines (pretty-printed, or an array)
-//! arrives as one compact object per line.
+//! arrives as one compact object per line, and so does YAML (yaml.rs); a
+//! Kubernetes list of either is a line per item.
 
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
@@ -168,6 +169,9 @@ impl Gate {
 
 pub enum Event {
     Lines { source: usize, lines: Block, at: f64 },
+    /// The text that the next `Lines` were made from, where a document is
+    /// read as rows: what to show when it is not to be read as JSON.
+    Text { source: usize, lines: Block, yaml: bool, at: f64 },
     Done { source: usize, error: Option<String> },
     /// The source pauses between its writes (see `Pace`): it is being
     /// followed as it writes, not read through as fast as it can be.
@@ -402,8 +406,10 @@ fn broken_json(text: &str) -> bool {
 /// line per object; JSON lines pass as they are.  None: hold the lines,
 /// the document is not complete yet.
 pub(crate) fn json_batch(lines: &mut Vec<String>, eof: bool) -> Option<Vec<String>> {
-    if crate::pyfmt::json_loads(&lines[0]).is_ok() {
-        return Some(std::mem::take(lines));
+    if let Ok(first) = crate::pyfmt::json_loads(&lines[0]) {
+        let lines = std::mem::take(lines);
+        // (`kubectl get --raw` writes a list on one line)
+        return Some(if crate::yaml::is_list(&first) { lines.into_iter().flat_map(open_line).collect() } else { lines });
     }
     // One document, or several pretty-printed ones back to back: emit each
     // complete value and hold an unfinished tail.
@@ -416,7 +422,7 @@ pub(crate) fn json_batch(lines: &mut Vec<String>, eof: bool) -> Option<Vec<Strin
         match it.next() {
             None => break,
             Some(Ok(serde_json::Value::Array(a))) => out.extend(a.iter().map(crate::pyfmt::py_json_dumps)),
-            Some(Ok(v)) => out.push(crate::pyfmt::py_json_dumps(&v)),
+            Some(Ok(v)) => out.extend(crate::yaml::open_list(v).iter().map(crate::pyfmt::py_json_dumps)),
             Some(Err(e)) if e.is_eof() && !eof => {
                 tail = Some(text[at..].to_string());
                 break;
@@ -452,10 +458,56 @@ pub(crate) fn json_batch(lines: &mut Vec<String>, eof: bool) -> Option<Vec<Strin
     Some(out)
 }
 
+/// A line of JSON, or a line for each item when it is a Kubernetes list.
+fn open_line(line: String) -> Vec<String> {
+    if !crate::yaml::is_list_line(&line) {
+        return vec![line];
+    }
+    match crate::pyfmt::json_loads(&line) {
+        Ok(v) => crate::yaml::open_list(v).iter().map(crate::pyfmt::py_json_dumps).collect(),
+        Err(_) => vec![line],
+    }
+}
+
+/// Follows the brackets of JSON as its lines come, to tell when a document
+/// may have ended without reading it from its start each time.
+#[derive(Default)]
+struct Brackets {
+    open: i64,
+}
+
+impl Brackets {
+    /// Whether a bracket in `line` closes all that were open.
+    fn close(&mut self, line: &str) -> bool {
+        let (mut quoted, mut escaped, mut closed) = (false, false, false);
+        for b in line.bytes() {
+            match b {
+                _ if escaped => escaped = false,
+                b'\\' if quoted => escaped = true,
+                b'"' => quoted = !quoted,
+                _ if quoted => {}
+                b'{' | b'[' => self.open += 1,
+                b'}' | b']' => {
+                    self.open -= 1;
+                    closed |= self.open <= 0;
+                }
+                _ => {}
+            }
+        }
+        closed
+    }
+}
+
 /// How long a reader may sit on lines before handing them on.
 const BATCH_WINDOW: Duration = Duration::from_millis(20);
 /// How long an incomplete JSON document is held before giving up on it.
 const JSON_HOLD: Duration = Duration::from_secs(2);
+/// An incomplete document that is smaller than this is looked at again
+/// with every read, a larger one when it may have ended or has doubled.
+const SMALL: usize = 1 << 20;
+/// YAML does not say where it ends: a source that wrote nothing for this
+/// long has written what it had.
+const YAML_QUIET: Duration = Duration::from_secs(1);
 
 /// A read that waited this long found the source with nothing to write.
 const PAUSE: Duration = Duration::from_millis(2);
@@ -504,55 +556,197 @@ impl Pace {
     }
 }
 
+/// What `-d` says of the input; without it, that is told from the lines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Told {
+    Json,
+    Yaml,
+    /// Lines to split some other way, or not at all.
+    Other,
+}
+
+impl Told {
+    pub fn by(delimiter: &str) -> Told {
+        match delimiter {
+            "json" => Told::Json,
+            "yaml" => Told::Yaml,
+            _ => Told::Other,
+        }
+    }
+}
+
 struct Batcher<'a> {
     source: usize,
-    json: Option<bool>,
+    told: Option<Told>,
     json_like: Option<bool>,
     /// Lines of a JSON document that is not complete yet.
     held: Vec<String>,
+    /// Their size, now and when they were last looked at, and the brackets
+    /// that are open in them.
+    held_bytes: usize,
+    looked: usize,
+    brackets: Brackets,
+    /// The input when it is read as YAML; told from its first lines.
+    yaml: Option<crate::yaml::Reader>,
+    /// It is JSON lines, and the first is a Kubernetes list.
+    lists: bool,
+    /// The lines as they came are sent too (`Event::Text`), as the rows made
+    /// of them are others; those not sent yet, and whether any were.
+    keeps_text: bool,
+    text: Block,
+    sent_text: bool,
     tx: &'a Sender<Event>,
     gate: &'a Gate,
 }
 
 impl Batcher<'_> {
-    /// Send `batch`; false when it is an incomplete JSON document that
-    /// should be held (its lines are kept in `held`).
+    fn new<'a>(source: usize, told: Option<Told>, tx: &'a Sender<Event>, gate: &'a Gate) -> Batcher<'a> {
+        Batcher {
+            source,
+            told,
+            json_like: None,
+            held: Vec::new(),
+            held_bytes: 0,
+            looked: 0,
+            brackets: Brackets::default(),
+            yaml: None,
+            lists: false,
+            keeps_text: false,
+            text: Block::default(),
+            sent_text: false,
+            tx,
+            gate,
+        }
+    }
+
+    /// Whether lines of YAML wait for more of their document.
+    fn holds_yaml(&self) -> bool {
+        self.yaml.as_ref().is_some_and(|y| y.holds())
+    }
+
+    /// Whether to give up on a JSON document that is still not complete
+    /// after `waited`.  An array has entries to show meanwhile; an object
+    /// has not, and the lines of half of one are of no use.
+    fn gives_up(&self, waited: Duration) -> bool {
+        waited >= JSON_HOLD && !self.holds_yaml() && !self.held.first().is_some_and(|l| l.trim_start().starts_with('{'))
+    }
+
+    /// Send `batch`; false when it is an incomplete document that should
+    /// be held (its lines are kept in `held`, or by `yaml`).
     fn send(&mut self, batch: &mut Block, force: bool) -> bool {
-        if batch.is_empty() && self.held.is_empty() {
+        if batch.is_empty() && self.held.is_empty() && !self.holds_yaml() {
+            // (comments after the last row)
+            if force && self.sent_text {
+                self.send_text();
+            }
             return true;
         }
-        let json = self.json;
-        let jl = *self
-            .json_like
-            .get_or_insert_with(|| json == Some(true) || (json.is_none() && looks_like_json(batch.iter())));
+        if self.json_like.is_none() {
+            let like = looks_like_json(batch.iter());
+            self.yaml = match self.told {
+                Some(Told::Yaml) => Some(crate::yaml::Reader::asked()),
+                Some(Told::Other) => None,
+                _ => (!like && crate::yaml::may_start(batch.iter())).then(Default::default),
+            };
+            self.json_like = Some(self.told == Some(Told::Json) || (self.told.is_none() && like));
+            self.lists = self.json_like == Some(true) && crate::yaml::is_list_line(batch.get(0));
+            self.keeps_text = self.yaml.is_some()
+                || (self.json_like == Some(true) && (self.lists || crate::pyfmt::json_loads(batch.get(0)).is_err()));
+        }
+        if self.keeps_text {
+            batch.iter().for_each(|l| self.text.push(l));
+        }
+        if let Some(yaml) = &mut self.yaml {
+            use crate::yaml::Taken;
+            let lines = match yaml.take(std::mem::take(batch).iter(), force) {
+                Taken::Held => {
+                    let held = yaml.holds();
+                    if force && self.sent_text {
+                        self.send_text();
+                    }
+                    return !held;
+                }
+                Taken::Rows(l) => l,
+                Taken::Not(l) => {
+                    self.yaml = None;
+                    l
+                }
+            };
+            self.hand_on(lines.into_iter().collect());
+            return !self.holds_yaml();
+        }
         // JSON lines with nothing held from before pass as they are, which
         // is what `json_batch` makes of them: they are not copied a line at
         // a time to find that out
-        let as_they_are = self.held.is_empty() && !batch.is_empty() && crate::pyfmt::json_loads(batch.get(0)).is_ok();
-        let lines = if jl && !as_they_are {
-            self.held.extend(std::mem::take(batch).iter().map(str::to_string));
-            match json_batch(&mut self.held, force) {
-                Some(l) => l.into_iter().collect(),
-                None => return false,
+        let as_they_are =
+            !self.lists && self.held.is_empty() && !batch.is_empty() && crate::pyfmt::json_loads(batch.get(0)).is_ok();
+        let lines = if self.json_like == Some(true) && !as_they_are {
+            if self.held.is_empty() {
+                (self.held_bytes, self.looked, self.brackets) = (0, 0, Brackets::default());
             }
+            let mut closed = false;
+            for l in std::mem::take(batch).iter() {
+                closed |= self.brackets.close(l);
+                self.held_bytes += l.len() + 1;
+                self.held.push(l.to_string());
+            }
+            if !force && !closed && self.looked >= SMALL && self.held_bytes < 2 * self.looked {
+                return false;
+            }
+            self.looked = self.held_bytes;
+            let lines = if self.lists {
+                std::mem::take(&mut self.held).into_iter().flat_map(open_line).collect()
+            } else {
+                match json_batch(&mut self.held, force) {
+                    Some(l) => l,
+                    None => return false,
+                }
+            };
+            // (what is left is the start of the next document)
+            self.held_bytes = self.held.iter().map(|l| l.len() + 1).sum();
+            self.looked = self.held_bytes;
+            lines.into_iter().collect()
         } else {
             // room for as much again: a batch that grows from nothing is
             // copied over and over on the way
             let next = Block::with_room(batch.text.len().min(Block::MOST_ROOM), batch.starts.len().min(1 << 20));
             std::mem::replace(batch, next)
         };
+        self.hand_on(lines);
+        true
+    }
+
+    fn hand_on(&mut self, lines: Block) {
+        if self.keeps_text && !self.sent_text && lines.iter().eq(self.text.iter()) {
+            // it only looked like a document
+            self.keeps_text = false;
+            self.text = Block::default();
+        }
+        self.send_text();
+        self.on_its_way(&lines);
+        let _ = self.tx.send(Event::Lines { source: self.source, lines, at: now() });
+    }
+
+    fn send_text(&mut self) {
+        if !self.text.is_empty() {
+            let lines = std::mem::take(&mut self.text);
+            self.sent_text = true;
+            self.on_its_way(&lines);
+            let _ = self.tx.send(Event::Text { source: self.source, lines, yaml: self.yaml.is_some(), at: now() });
+        }
+    }
+
+    fn on_its_way(&self, lines: &Block) {
         let size = lines.text().len() as u64;
         self.gate.peak.fetch_max(self.gate.waiting.fetch_add(size, Ordering::Relaxed) + size, Ordering::Relaxed);
-        let _ = self.tx.send(Event::Lines { source: self.source, lines, at: now() });
-        true
     }
 }
 
-/// Read `reader` to the end, sending batches.  `json` is the -d json flag
-/// (Some(true)), another delimiter (Some(false)) or inference (None).
+/// Read `reader` to the end, sending batches.  `told` is what `-d` says of
+/// it, if it was given.
 #[cfg(test)]
-pub fn pump(reader: impl Read, source: usize, json: Option<bool>, tx: &Sender<Event>) -> Option<String> {
-    pump_inner(reader, source, json, tx, false, &Gate::default(), None).error
+pub fn pump(reader: impl Read, source: usize, told: Option<Told>, tx: &Sender<Event>) -> Option<String> {
+    pump_inner(reader, source, told, tx, false, &Gate::default(), None).error
 }
 
 /// Tell a command whose output is no longer read to end, and see that it
@@ -590,30 +784,41 @@ fn fd_of<T>(_: &T) -> Option<i32> {
     None
 }
 
-/// Wait until `fd` has something to read (or has ended); false when the
-/// input was closed first.  A read of a pipe waits for its writer for as
+#[derive(PartialEq)]
+enum Wait {
+    Ready,
+    Closed,
+    /// Nothing came in the time given.
+    Quiet,
+}
+
+/// Wait until `fd` has something to read (or has ended), the input is
+/// closed, or `most` is over.  A read of a pipe waits for its writer for as
 /// long as the writer is quiet, and could not be told to stop.
 #[cfg(unix)]
-fn readable(fd: Option<i32>, gate: &Gate, source: usize) -> bool {
-    let Some(fd) = fd else { return !gate.is_closed(source) };
+fn readable(fd: Option<i32>, gate: &Gate, source: usize, most: Option<Duration>) -> Wait {
+    let closed = || gate.is_closed(source);
+    let Some(fd) = fd else { return if closed() { Wait::Closed } else { Wait::Ready } };
     let mut p = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+    let from = Instant::now();
     loop {
-        if gate.is_closed(source) {
-            return false;
+        if closed() {
+            return Wait::Closed;
         }
         // SAFETY: `p` is one pollfd, and it is ours for the call.
         match unsafe { libc::poll(&mut p, 1, 100) } {
+            0 if most.is_some_and(|m| from.elapsed() >= m) => return Wait::Quiet,
             0 => {}
             n if n < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted => {}
             // (an error is the read's to report)
-            _ => return true,
+            _ => return Wait::Ready,
         }
     }
 }
 
 #[cfg(not(unix))]
-fn readable(_: Option<i32>, gate: &Gate, source: usize) -> bool {
-    !gate.is_closed(source)
+fn readable(_: Option<i32>, gate: &Gate, source: usize, _: Option<Duration>) -> Wait {
+    if gate.is_closed(source) { Wait::Closed } else { Wait::Ready }
 }
 
 /// Put nothing where stdin was: the pipe is closed, and its writer gets a
@@ -643,7 +848,7 @@ fn close_stdin() {}
 fn pump_inner(
     mut reader: impl Read,
     source: usize,
-    json: Option<bool>,
+    told: Option<Told>,
     tx: &Sender<Event>,
     follow: bool,
     gate: &Gate,
@@ -657,7 +862,7 @@ fn pump_inner(
     let mut batch = Block::default();
     let mut held_since: Option<Instant> = None;
     let mut first = true;
-    let mut out = Batcher { source, json, json_like: None, held: Vec::new(), tx, gate };
+    let mut out = Batcher::new(source, told, tx, gate);
     let mut pace = Pace::new();
     loop {
         if !ONE_THREAD && paused.load(Ordering::Relaxed) {
@@ -679,11 +884,19 @@ fn pump_inner(
             waits += 1;
         }
         let asked = Instant::now();
-        if !readable(fd, gate, source) {
-            // (a line that was cut short by the close is not a line of
-            // the input, and is not shown as one)
-            out.send(&mut batch, true);
-            return Ended { error: None, said: caught_up };
+        match readable(fd, gate, source, out.holds_yaml().then_some(YAML_QUIET)) {
+            Wait::Ready => {}
+            Wait::Quiet => {
+                out.send(&mut batch, true);
+                (first, held_since) = (false, None);
+                continue;
+            }
+            Wait::Closed => {
+                // (a line that was cut short by the close is not a line of
+                // the input, and is not shown as one)
+                out.send(&mut batch, true);
+                return Ended { error: None, said: caught_up };
+            }
         }
         let read = reader.read(&mut buf);
         // a file is all there when it is opened: a slow disk is not a pause
@@ -709,7 +922,7 @@ fn pump_inner(
         };
         split.feed(&buf[..n], &mut batch);
         // lines to send: new ones, or a JSON document held for its end
-        let lines = batch.len() + out.held.len();
+        let lines = batch.len() + out.held.len() + out.holds_yaml() as usize;
         if lines > 0 && held_since.is_none() {
             held_since = Some(Instant::now());
         }
@@ -722,7 +935,7 @@ fn pump_inner(
         // (nor is a batch to be more than may wait, where that is held to)
         let most = gate.most.load(Ordering::Relaxed);
         let due = first || n < buf.len() || waited >= BATCH_WINDOW || lines >= 100_000 || (most > 0 && batch.text().len() as u64 >= most);
-        if due && lines > 0 && out.send(&mut batch, waited >= JSON_HOLD) {
+        if due && lines > 0 && out.send(&mut batch, out.gives_up(waited)) {
             first = false;
             held_since = None;
         }
@@ -750,7 +963,7 @@ pub fn background(f: impl FnOnce() + Send + 'static) {
 #[cfg(target_os = "wasi")]
 pub struct Fed {
     source: usize,
-    json: Option<bool>,
+    told: Option<Told>,
     tx: Sender<Event>,
     gate: Arc<Gate>,
     parts: usize,
@@ -769,7 +982,7 @@ impl Fed {
         if self.gate.paused.load(Ordering::Relaxed) {
             return false;
         }
-        pump_inner(text, self.source, self.json, &self.tx, false, &self.gate, None);
+        pump_inner(text, self.source, self.told, &self.tx, false, &self.gate, None);
         self.parts += 1;
         // more than one part is a source that is still writing
         if self.parts == 2 {
@@ -794,11 +1007,11 @@ pub enum Source {
     Command(String),
 }
 
-pub fn spawn(src: Source, source: usize, json: Option<bool>, tx: Sender<Event>, paused: Arc<Gate>) -> Option<Child> {
+pub fn spawn(src: Source, source: usize, told: Option<Told>, tx: Sender<Event>, paused: Arc<Gate>) -> Option<Child> {
     match src {
         #[cfg(target_os = "wasi")]
         Source::Stdin => {
-            FED.set(Some(Fed { source, json, tx, gate: paused, parts: 0 }));
+            FED.set(Some(Fed { source, told, tx, gate: paused, parts: 0 }));
             None
         }
         #[cfg(not(target_os = "wasi"))]
@@ -806,7 +1019,7 @@ pub fn spawn(src: Source, source: usize, json: Option<bool>, tx: Sender<Event>, 
             background(move || {
                 let stdin = std::io::stdin();
                 let fd = fd_of(&stdin);
-                let end = pump_inner(stdin.lock(), source, json, &tx, false, &paused, fd);
+                let end = pump_inner(stdin.lock(), source, told, &tx, false, &paused, fd);
                 if paused.is_closed(source) {
                     close_stdin();
                 }
@@ -818,11 +1031,11 @@ pub fn spawn(src: Source, source: usize, json: Option<bool>, tx: Sender<Event>, 
             background(move || {
                 let end = match std::fs::File::open(&path) {
                     // a regular file is followed for appended lines
-                    Ok(f) if f.metadata().is_ok_and(|m| m.is_file()) => pump_inner(f, source, json, &tx, !ONE_THREAD, &paused, None),
+                    Ok(f) if f.metadata().is_ok_and(|m| m.is_file()) => pump_inner(f, source, told, &tx, !ONE_THREAD, &paused, None),
                     // (a named pipe: closed when the reader ends)
                     Ok(f) => {
                         let fd = fd_of(&f);
-                        pump_inner(f, source, json, &tx, false, &paused, fd)
+                        pump_inner(f, source, told, &tx, false, &paused, fd)
                     }
                     Err(e) => Ended { error: Some(format!("{path}: {e}")), said: false },
                 };
@@ -844,7 +1057,7 @@ pub fn spawn(src: Source, source: usize, json: Option<bool>, tx: Sender<Event>, 
                     thread::spawn(move || {
                         // (the pipe is closed when the reader ends)
                         let fd = fd_of(&out);
-                        pump_inner(out, source, json, &tx, false, &paused, fd).tell(&tx, source);
+                        pump_inner(out, source, told, &tx, false, &paused, fd).tell(&tx, source);
                     });
                     Some(child)
                 }
@@ -961,7 +1174,7 @@ mod tests {
     fn a_held_json_document_is_sent_when_it_is_whole() {
         let lines = all_lines(&["[\n", "{\"a\": 1},\n", "{\"a\": 2}\n", "]\n"], None);
         assert_eq!(lines, [r#"{"a": 1}"#, r#"{"a": 2}"#]);
-        let lines = all_lines(&["{\n\"a\": 1\n}\n{\n", "\"a\": 2\n", "}\n"], Some(true));
+        let lines = all_lines(&["{\n\"a\": 1\n}\n{\n", "\"a\": 2\n", "}\n"], Some(Told::Json));
         assert_eq!(lines, [r#"{"a": 1}"#, r#"{"a": 2}"#]);
     }
 
@@ -1109,8 +1322,33 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let data = b"[\n {\"a\": 1},\n {\"a\": 2}\n]\n";
         pump(&data[..], 0, None, &tx);
+        // the text it was made from comes first
+        let Event::Text { lines, .. } = rx.recv().unwrap() else { panic!() };
+        assert_eq!(lines.to_vec(), ["[", " {\"a\": 1},", " {\"a\": 2}", "]"]);
         let Event::Lines { lines, .. } = rx.recv().unwrap() else { panic!() };
         assert_eq!(lines.to_vec(), [r#"{"a": 1}"#, r#"{"a": 2}"#]);
+    }
+
+    /// Every line of a document is in its text, however it came, and lines
+    /// that are no document are not sent twice.
+    #[test]
+    fn the_text_of_a_document_is_all_of_its_lines() {
+        let text = |chunks: &[&'static str]| -> Vec<String> {
+            let (tx, rx) = std::sync::mpsc::channel();
+            assert_eq!(pump(Slow(chunks.iter().copied().collect(), Duration::from_millis(30)), 0, None, &tx), None);
+            drop(tx);
+            rx.iter().flat_map(|e| if let Event::Text { lines, .. } = e { lines.to_vec() } else { vec![] }).collect()
+        };
+        for chunks in [
+            &["# top\na:\n  b: 1\n", "---\nc: 2\n", "# the end\n"][..],
+            &["a:\n  b: 1\n---\nc: 2\n---\n", "# the end\n", "\n"],
+            &["{\n \"a\": 1\n}\n", "\n{\n\"a\": 2\n", "}\n\n"],
+        ] {
+            assert_eq!(text(chunks), chunks.concat().lines().collect::<Vec<_>>());
+        }
+        for chunks in [&["{\"a\": 1}\n", "{\"a\": 2}\n"][..], &["[INFO] a\n", "[WARN] b\n"], &["{not json\nplain\n"]] {
+            assert_eq!(text(chunks), Vec::<String>::new());
+        }
     }
 
     /// Hands out one chunk per read, waiting before each.
@@ -1125,12 +1363,12 @@ mod tests {
         }
     }
 
-    fn batches(chunks: &[&'static str], gap_ms: u64, json: Option<bool>) -> Vec<(Vec<String>, f64)> {
+    fn batches(chunks: &[&'static str], gap_ms: u64, told: Option<Told>) -> Vec<(Vec<String>, f64)> {
         let (tx, rx) = std::sync::mpsc::channel();
-        assert_eq!(pump(Slow(chunks.iter().copied().collect(), Duration::from_millis(gap_ms)), 3, json, &tx), None);
+        assert_eq!(pump(Slow(chunks.iter().copied().collect(), Duration::from_millis(gap_ms)), 3, told, &tx), None);
         drop(tx);
         rx.iter()
-            .filter(|e| !matches!(e, Event::Paced { .. }))
+            .filter(|e| !matches!(e, Event::Paced { .. } | Event::Text { .. }))
             .map(|e| match e {
                 Event::Lines { source: 3, lines, at } => (lines.to_vec(), at),
                 _ => panic!("not lines from source 3"),
@@ -1138,8 +1376,8 @@ mod tests {
             .collect()
     }
 
-    fn all_lines(chunks: &[&'static str], json: Option<bool>) -> Vec<String> {
-        batches(chunks, 0, json).into_iter().flat_map(|b| b.0).collect()
+    fn all_lines(chunks: &[&'static str], told: Option<Told>) -> Vec<String> {
+        batches(chunks, 0, told).into_iter().flat_map(|b| b.0).collect()
     }
 
     #[test]
@@ -1190,7 +1428,7 @@ mod tests {
     #[test]
     fn json_is_regrouped_only_when_it_is_json() {
         assert_eq!(all_lines(&["{\"a\": 1}\n", "{\"a\": 2}\n"], None), [r#"{"a": 1}"#, r#"{"a": 2}"#]);
-        assert_eq!(all_lines(&["{\n\"a\"", ": 1\n}\n"], Some(true)), [r#"{"a": 1}"#]);
+        assert_eq!(all_lines(&["{\n\"a\"", ": 1\n}\n"], Some(Told::Json)), [r#"{"a": 1}"#]);
         assert_eq!(all_lines(&["{not json\nplain\n"], None), ["{not json", "plain"]);
     }
 
@@ -1226,6 +1464,77 @@ mod tests {
         // a document that goes wrong after its first line is given up at once
         let mut held = vec!["[".to_string(), "08:00 x".to_string()];
         assert_eq!(json_batch(&mut held, false), Some(vec!["[".to_string(), "08:00 x".to_string()]));
+    }
+
+    #[test]
+    fn a_kubernetes_list_is_a_line_for_each_item() {
+        let want = [r#"{"n": 1}"#, r#"{"n": 2}"#];
+        let list = "{\"apiVersion\": \"v1\", \"kind\": \"PodList\", \"items\": [{\"n\": 1}, {\"n\": 2}]}\n";
+        assert_eq!(all_lines(&[list], None), want);
+        assert_eq!(all_lines(&["{\n\"apiVersion\": \"v1\",\n\"items\": [{\"n\": 1},\n", "{\"n\": 2}],\n\"kind\": \"List\"}\n"], None), want);
+        assert_eq!(all_lines(&["apiVersion: v1\nitems:\n- n: 1\n", "- n: 2\nkind: List\n"], None), want);
+        // not when the lines are to be shown as they are
+        assert_eq!(all_lines(&[list], Some(Told::Other)), [list.trim_end()]);
+    }
+
+    /// A document that takes longer than the hold is still waited for, and
+    /// one of many reads is not read again from its start at each.
+    #[test]
+    fn a_large_object_is_held_to_its_end() {
+        let item = format!("{{\"text\": \"{}\"}}", "x[{\\\"".repeat(200));
+        let mut text = "{\n\"apiVersion\": \"v1\", \"kind\": \"List\", \"items\": [\n".to_string();
+        text.push_str(&vec![item; 5_000].join(",\n"));
+        text.push_str("\n]}\n");
+        struct Small<'a>(&'a [u8]);
+        impl Read for Small<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let n = self.0.len().min(4096);
+                buf[..n].copy_from_slice(&self.0[..n]);
+                self.0 = &self.0[n..];
+                Ok(n)
+            }
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert_eq!(pump(Small(text.as_bytes()), 0, None, &tx), None);
+        drop(tx);
+        let lines: Vec<String> = rx.iter().flat_map(|e| if let Event::Lines { lines, .. } = e { lines.to_vec() } else { vec![] }).collect();
+        assert_eq!(lines.len(), 5_000);
+        let gate = Gate::default();
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let mut b = Batcher::new(0, None, &tx, &gate);
+        assert!(!b.send(&mut ["{", "\"a\": ["].into_iter().collect(), false));
+        assert!(!b.gives_up(JSON_HOLD * 10));
+        // the entries of an array can be shown before its end
+        let mut b = Batcher::new(0, None, &tx, &gate);
+        assert!(!b.send(&mut ["["].into_iter().collect(), false));
+        assert!(b.gives_up(JSON_HOLD));
+    }
+
+    /// `kubectl get pod NAME -o yaml -w`: the pipe stays open.
+    #[cfg(unix)]
+    #[test]
+    fn yaml_is_shown_when_its_writer_goes_quiet() {
+        use std::io::Write;
+        let (read, mut write) = std::io::pipe().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let fd = fd_of(&read);
+        let reader = thread::spawn(move || pump_inner(read, 0, None, &tx, false, &Gate::default(), fd).error);
+        let next = || loop {
+            match rx.recv_timeout(Duration::from_secs(10)).unwrap() {
+                Event::Lines { lines, .. } => return lines.to_vec(),
+                _ => continue,
+            }
+        };
+        write.write_all(b"a:\n  b: 1\n").unwrap();
+        assert_eq!(next(), [r#"{"path": "a.b", "value": "1"}"#]);
+        write.write_all(b"  c: 2\n---\na:\n  b: 3\n").unwrap();
+        let mut got = next();
+        while got.len() < 2 {
+            got.extend(next());
+        }
+        assert_eq!(got, [r#"{"path": "a.c", "value": "2"}"#, r#"{"path": "a.b", "value": "3"}"#]);
+        drop(write);
+        assert_eq!(reader.join().unwrap(), None);
     }
 
     #[test]

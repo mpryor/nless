@@ -168,7 +168,7 @@ pub fn majority_sample<'a>(lines: &[&'a str], max_total: usize) -> Vec<&'a str> 
 
 /// `_parse_delimiter_input`: what `D` and `-d` accept.
 pub fn parse_delimiter_input(value: &str) -> Result<Delimiter, String> {
-    if !matches!(value, "raw" | "json" | "kv") {
+    if !matches!(value, "raw" | "json" | "yaml" | "kv") {
         if let Ok(re) = regex_groups(value) {
             if re > 0 {
                 return Delimiter::regex(value).map_err(|e| e.to_string());
@@ -182,6 +182,7 @@ pub fn parse_delimiter_input(value: &str) -> Result<Delimiter, String> {
         "space+" | "  " | "\\s{2,}" | "\\s\\s+" => Delimiter::DoubleSpace,
         "raw" => Delimiter::Raw,
         "json" => Delimiter::Json,
+        "yaml" => Delimiter::Yaml,
         "kv" => Delimiter::Kv,
         _ => Delimiter::Str(value.to_string()),
     })
@@ -205,7 +206,7 @@ pub fn first_line_columns(sp: &Splitter, line: &str) -> Vec<String> {
         Delimiter::Raw => vec!["log".into()],
         Delimiter::Kv => sp.keys.to_vec(),
         d @ Delimiter::Regex { .. } => d.regex_names().unwrap_or_default(),
-        Delimiter::Json => match crate::pyfmt::json_loads(line) {
+        Delimiter::Json | Delimiter::Yaml => match crate::pyfmt::json_loads(line) {
             Ok(serde_json::Value::Object(o)) => o.keys().cloned().collect(),
             Ok(serde_json::Value::Array(a)) if !a.is_empty() => {
                 (0..a.len()).map(|i| i.to_string()).collect()
@@ -236,7 +237,7 @@ pub fn first_line_columns(sp: &Splitter, line: &str) -> Vec<String> {
 
 /// Lines the delimiter reads with no header line: every line is data.
 pub fn headerless(d: &Delimiter) -> bool {
-    matches!(d, Delimiter::Raw | Delimiter::Json | Delimiter::Kv | Delimiter::Regex { .. })
+    matches!(d, Delimiter::Raw | Delimiter::Json | Delimiter::Yaml | Delimiter::Kv | Delimiter::Regex { .. })
 }
 
 /// Whether every line the splitter reads is data: by its delimiter, or in
@@ -299,6 +300,18 @@ pub fn first_batch_ready(lines: &Lines, start: usize, first_at: Option<f64>, now
     eof || n >= FIRST_BATCH_LINES || first_at.is_some_and(|t| now - t >= FIRST_BATCH_SECS)
 }
 
+/// The rows of a YAML document are lines of JSON: they are called what the
+/// document is, and nothing else is called YAML.
+fn named_for(d: Delimiter, data: &Data) -> Result<Delimiter, String> {
+    match d {
+        Delimiter::Json if data.yaml => Ok(Delimiter::Yaml),
+        Delimiter::Yaml if !data.yaml => Err(NOT_YAML.into()),
+        d => Ok(d),
+    }
+}
+
+pub const NOT_YAML: &str = "These lines are not a YAML document";
+
 /// Set a tab up from its first batch (`_add_logs_inner` steps 1–4 and
 /// `_parse_first_row`).  Returns the buffer; its table is added to `data`.
 pub fn setup(
@@ -322,7 +335,7 @@ pub fn setup(
     let mut sp = match forced {
         Some(d) => {
             p.inferred = false;
-            Splitter::new(parse_delimiter_input(d)?)
+            Splitter::new(named_for(parse_delimiter_input(d)?, data)?)
         }
         None => {
             p.inferred = true;
@@ -331,7 +344,7 @@ pub fn setup(
                 (d, title) = (below, k);
                 sample = sample_lines(&batch[k..], FIRST_BATCH_LINES);
             }
-            Splitter::new(d)
+            Splitter::new(named_for(d, data)?)
         }
     };
     if matches!(sp.delim, Delimiter::Kv) {
@@ -1044,7 +1057,7 @@ pub fn switch_delimiter(data: &mut Data, p: &mut Parse, buf: &Buffer, value: &st
         return None;
     }
     let had_filters = !buf.filters.is_empty();
-    let new = match parse_delimiter_input(value) {
+    let new = match parse_delimiter_input(value).and_then(|d| named_for(d, data)) {
         Ok(d) => d,
         Err(e) => {
             notes.errors.push(e);
@@ -1084,7 +1097,7 @@ pub fn switch_delimiter(data: &mut Data, p: &mut Parse, buf: &Buffer, value: &st
     match &new {
         Delimiter::Regex { .. } => {
             names = new.regex_names().unwrap_or_default();
-            if !prev_headerless || matches!(old.delim, Delimiter::Json) {
+            if !prev_headerless || old.delim.of_objects() {
                 if !plan.contains(&header) {
                     plan.insert(0, header);
                 }
@@ -1109,7 +1122,7 @@ pub fn switch_delimiter(data: &mut Data, p: &mut Parse, buf: &Buffer, value: &st
             }
             names = sp.keys.to_vec();
         }
-        Delimiter::Json => {
+        Delimiter::Json | Delimiter::Yaml => {
             // the first line that is a JSON object names the columns
             let mut cands: Vec<u32> = vec![];
             if plan.first() != Some(&header) {

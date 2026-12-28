@@ -908,6 +908,7 @@ fn delimiter_words(d: &str) -> Option<&'static str> {
         "|" => "pipe-separated",
         ";" => "semicolon-separated",
         "json" => "JSON",
+        "yaml" => "YAML",
         "raw" => "raw lines",
         _ => return None,
     })

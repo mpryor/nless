@@ -260,15 +260,24 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
         return echo(lines, w);
     }
     // a JSON document over many lines (an array, pretty-printed objects)
-    // becomes a line per object, as the TUI's reader regroups it
+    // becomes a line per object, as the TUI's reader regroups it, and so
+    // does YAML
     let (regrouped, lines_of);
-    let raw_lines = if matches!(opts.delimiter.as_deref(), None | Some("json"))
-        && crate::input::looks_like_json(lines.iter().copied())
-        && crate::pyfmt::json_loads(lines[0]).is_err()
-    {
-        let own = || lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
-        let mut held = own();
-        regrouped = crate::input::json_batch(&mut held, true).unwrap_or_else(own);
+    let json = matches!(opts.delimiter.as_deref(), None | Some("json"));
+    let document = if opts.delimiter.as_deref() == Some("yaml") {
+        Some(crate::yaml::read_as_asked(lines).ok_or_else(|| Fatal("nless: the input is not a YAML document".into()))?)
+    } else if json && crate::input::looks_like_json(lines.iter().copied()) {
+        (crate::pyfmt::json_loads(lines[0]).is_err() || crate::yaml::is_list_line(lines[0])).then(|| {
+            let own = || lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+            crate::input::json_batch(&mut own(), true).unwrap_or_else(own)
+        })
+    } else if json {
+        crate::yaml::read(lines)
+    } else {
+        None
+    };
+    let raw_lines = if let Some(d) = document {
+        regrouped = d;
         lines_of = regrouped.iter().map(String::as_str).collect::<Vec<_>>();
         &lines_of[..]
     } else {
@@ -314,7 +323,7 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
 
     let fmt = Format::from_name(&opts.args.output_format);
     let (names, rows, start, table) = match &delim {
-        Delimiter::Json => {
+        Delimiter::Json | Delimiter::Yaml => {
             let sp = Splitter::new(Delimiter::Json);
             // the first object names the columns
             let names = lines.iter().filter(|l| !l.is_empty() && sp.split(l).is_some()).find_map(|l| {
@@ -855,6 +864,18 @@ mod tests {
         let mut out = vec![];
         run_inner(&opts, lines, &mut out).ok().unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn yaml_is_read_when_it_is_asked_for() {
+        let lines = |t: &str| t.lines().map(str::to_string).collect::<Vec<_>>();
+        assert_eq!(out(&["-d", "yaml"], &lines("a: 1\nb: 2")), "path,value\r\na,1\r\nb,2\r\n");
+        let pod = lines("kind: Pod\nmeta:\n  name: a");
+        for flags in [&["-d", "yaml"][..], &["-d", "json"], &[]] {
+            assert_eq!(out(flags, &pod), "path,value\r\nkind,Pod\r\nmeta.name,a\r\n");
+        }
+        let opts = crate::cli::validate(<crate::cli::Args as clap::Parser>::parse_from(["nless", "--no-tui", "-d", "yaml"])).ok().unwrap();
+        assert!(run_inner(&opts, &lines("a,b\n1,2"), &mut vec![]).is_err());
     }
 
     /// Rows are cut and written by many cores, a window at a time: they

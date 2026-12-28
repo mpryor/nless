@@ -486,6 +486,242 @@ mod streaming {
     }
 
     /// A guessed format is saved under the names the user gives its columns.
+    /// YAML and Kubernetes lists are the same rows on the screen as with
+    /// `--no-tui`, and what only looks like YAML the same lines.
+    #[test]
+    fn documents_are_the_same_rows_without_the_tui() {
+        let pod = "apiVersion: v1\nkind: Pod\nmetadata:\n  name: a\n  labels: {app.io/x: y}\nspec:\n  containers:\n  - image: pg:17\n    args: [\"-c\", 1.10]\n";
+        let item = |n: &str| format!("- apiVersion: v1\n  kind: Pod\n  metadata:\n    name: {n}\n");
+        let cases = [
+            (pod.to_string(), 7),
+            (format!("apiVersion: v1\nitems:\n{}{}kind: List\n", item("a"), item("b")), 2),
+            (format!("---\n{pod}---\n{pod}---\n{pod}"), 3),
+            ("{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\"kind\": \"Pod\", \"n\": 1},\n    {\"kind\": \"Pod\", \"n\": 2}\n  ]\n}\n".into(), 2),
+            ("{\"apiVersion\":\"v1\",\"kind\":\"PodList\",\"items\":[{\"n\":1},{\"n\":2},{\"n\":3}]}\n".into(), 3),
+            // an indent that is wrong: five lines of two columns, one left out
+            ("apiVersion: v1\nkind: Pod\nmetadata:\n  name: a\n   bad: indent\nlast: line\n".into(), 5),
+        ];
+        for (text, n) in cases {
+            let mut t = live(&[]);
+            crate::input::pump(text.as_bytes(), t.source, None, &t.app.tx);
+            t.finish();
+            let rows = t.rows(0);
+            assert_eq!(rows.len(), n, "{text}: {rows:?}");
+            let lines: Vec<String> = text.lines().map(String::from).collect();
+            let mut out = vec![];
+            crate::batch::run_inner(&options(&["--no-tui", "-o", "json"]), &lines, &mut out).ok().unwrap();
+            let batch: Vec<serde_json::Map<String, serde_json::Value>> =
+                String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+            let shown: Vec<serde_json::Map<String, serde_json::Value>> =
+                rows.iter().map(|r| t.columns(0).into_iter().zip(r.iter().map(|c| c.as_str().into())).collect()).collect();
+            assert_eq!(batch, shown, "{text}");
+        }
+    }
+
+    /// `raw` is the text as it came, not the rows that were made of it, and
+    /// `json` the rows again.
+    #[test]
+    fn a_document_is_its_own_text_when_it_is_raw() {
+        let yaml = "# a pod\nkind: Pod\nmetadata:\n  name: a\n  uid: 7\n";
+        let list = "{\n  \"apiVersion\": \"v1\",\n  \"kind\": \"List\",\n  \"items\": [\n    {\"n\": 1},\n    {\"n\": 2}\n  ]\n}\n";
+        for text in [yaml, list, "[\n  {\"a\": 1},\n  {\"a\": 2}\n]\n"] {
+            let lines: Vec<Vec<String>> = text.lines().map(|l| vec![l.to_string()]).collect();
+            let mut t = live(&[]);
+            crate::input::pump(text.as_bytes(), t.source, None, &t.app.tx);
+            t.finish();
+            let (columns, rows) = (t.columns(0), t.rows(0));
+            // what does not split the text leaves the tab as it is
+            crate::actions::do_switch(&mut t.app, "kv");
+            t.turn();
+            assert_eq!((t.columns(0), t.rows(0)), (columns.clone(), rows.clone()), "{text}");
+            for _ in 0..2 {
+                crate::actions::do_switch(&mut t.app, "raw");
+                t.turn();
+                assert_eq!(t.rows(0), lines, "{text}");
+                crate::actions::do_switch(&mut t.app, "json");
+                t.turn();
+                assert_eq!((t.columns(0), t.rows(0)), (columns.clone(), rows.clone()), "{text}");
+            }
+            // opened as raw lines, and then read as JSON
+            let mut t = live(&["--raw"]);
+            crate::input::pump(text.as_bytes(), t.source, Some(crate::input::Told::Other), &t.app.tx);
+            t.finish();
+            assert_eq!(t.rows(0), lines, "{text}");
+            crate::actions::do_switch(&mut t.app, "json");
+            t.turn();
+            assert_eq!((t.columns(0), t.rows(0)), (columns, rows), "{text}");
+        }
+    }
+
+    /// YAML is called that, wherever a delimiter is named; it is offered only
+    /// where the text is YAML, and nothing else is read as it.
+    #[test]
+    fn yaml_is_a_delimiter() {
+        use crate::{actions::do_switch, input::Told, sessions::*};
+        const POD: &str = "# a pod\nkind: Pod\nmeta:\n  name: a\n";
+        let open = |args: &[&str], text: &str| {
+            let mut t = live(args);
+            let told = t.app.opts.delimiter.as_deref().map(Told::by).or(args.contains(&"--raw").then_some(Told::Other));
+            crate::input::pump(text.as_bytes(), t.source, told, &t.app.tx);
+            t.finish();
+            t.turn();
+            t
+        };
+        let label = |t: &Live| t.app.groups[0].tabs[0].parse.delimiter().unwrap().label();
+        let choices = |t: &Live| crate::layout::line_choices(&t.app, &[]).0;
+        let first = |t: &Live| choices(t)[0].clone();
+        let pod = [v(&["kind", "Pod"]), v(&["meta.name", "a"])];
+
+        // however it is come to
+        for args in [&[][..], &["-d", "yaml"], &["-d", "json"]] {
+            let mut t = open(args, POD);
+            assert_eq!((label(&t), t.rows(0)), ("yaml".into(), pod.to_vec()), "{args:?}");
+            assert_eq!(first(&t), ("yaml".into(), "99% (current)".into()));
+            assert!(!choices(&t).iter().any(|(v, d)| v == "json" && !d.starts_with("0%")), "{:?}", choices(&t));
+            for (to, shown) in [("raw", "raw"), ("yaml", "yaml"), ("raw", "raw"), ("json", "yaml"), ("yaml", "yaml")] {
+                do_switch(&mut t.app, to);
+                t.turn();
+                assert_eq!((label(&t), t.rows(0).len()), (shown.to_string(), if shown == "raw" { 4 } else { 2 }));
+                assert_eq!(first(&t).0, "yaml");
+            }
+        }
+        let mut t = open(&["--raw"], POD);
+        assert_eq!((label(&t), first(&t)), ("raw".into(), ("yaml".into(), "99%".into())));
+        do_switch(&mut t.app, "yaml");
+        t.turn();
+        assert_eq!((label(&t), t.rows(0)), ("yaml".into(), pod.to_vec()));
+
+        // flat lines are not taken for it, but are read as it when asked
+        let flat = "a: 1\nb: 2\n";
+        assert_ne!(label(&open(&[], flat)), "yaml");
+        let t = open(&["-d", "yaml"], flat);
+        assert_eq!((label(&t), t.rows(0)), ("yaml".into(), vec![v(&["a", "1"]), v(&["b", "2"])]));
+        let mut t = open(&[], flat);
+        do_switch(&mut t.app, "yaml");
+        t.turn();
+        assert_eq!((label(&t), t.rows(0)), ("yaml".into(), vec![v(&["a", "1"]), v(&["b", "2"])]));
+        do_switch(&mut t.app, "raw");
+        t.turn();
+        assert_eq!(t.rows(0), [v(&["a: 1"]), v(&["b: 2"])]);
+
+        // other text is refused and stays as it is
+        for (text, is) in [("a,b\n1,2\n3,4\n", ","), ("{\"a\": 1}\n{\"a\": 2}\n", "json"), ("[\n  {\"a\": 1},\n  {\"a\": 2}\n]\n", "json")] {
+            let mut t = open(&[], text);
+            let was = (t.columns(0), t.rows(0));
+            assert!(!choices(&t).iter().any(|c| c.0 == "yaml"));
+            if text.starts_with('[') {
+                // (JSON over lines is YAML too)
+                do_switch(&mut t.app, "yaml");
+                t.turn();
+                assert_eq!((label(&t), t.rows(0)), ("yaml".into(), was.1.clone()));
+                do_switch(&mut t.app, "json");
+            } else {
+                do_switch(&mut t.app, "yaml");
+                assert!(t.app.toasts.iter().any(|n| n.text.contains(crate::ingest::NOT_YAML)));
+            }
+            t.turn();
+            assert_eq!((label(&t), t.columns(0), t.rows(0)), (is.to_string(), was.0.clone(), was.1.clone()), "{text}");
+            if !text.starts_with('[') {
+                let t = open(&["-d", "yaml"], text);
+                assert_eq!((label(&t), t.rows(0)), (is.to_string(), was.1), "what it is told from its lines");
+            }
+        }
+
+        // sessions name it, and those from before it had a name still load
+        let mut t = open(&[], POD);
+        let mut s = capture_session(&t.app, "x");
+        assert_eq!(s.groups[0].buffers[0].delimiter.as_deref(), Some("yaml"));
+        for saved in ["yaml", "json"] {
+            s.groups[0].buffers[0].delimiter = Some(saved.into());
+            do_switch(&mut t.app, "raw");
+            t.turn();
+            load_session(&mut t.app, &s, On::Open);
+            t.turn();
+            assert_eq!((label(&t), t.rows(0)), ("yaml".into(), pod.to_vec()), "{saved}");
+        }
+    }
+
+    /// Sessions split the text of a document as `D` does.
+    #[test]
+    fn sessions_split_the_text_of_a_document() {
+        use crate::sessions::*;
+        let open = || {
+            let mut t = live(&[]);
+            crate::input::pump("# a pod\nkind: Pod\nmeta:\n  name: a\n".as_bytes(), t.source, None, &t.app.tx);
+            t.finish();
+            t
+        };
+        let text = [v(&["# a pod"]), v(&["kind: Pod"]), v(&["meta:"]), v(&["  name: a"])];
+        let mut t = open();
+        let rows = t.rows(0);
+        let as_json = capture_session(&t.app, "json");
+        crate::actions::do_switch(&mut t.app, "raw");
+        t.turn();
+        let as_raw = capture_session(&t.app, "raw");
+        let mut t = open();
+        load_session(&mut t.app, &as_raw, On::Open);
+        t.turn();
+        assert_eq!(t.rows(0), text);
+        load_session(&mut t.app, &as_json, On::Open);
+        t.turn();
+        assert_eq!((t.columns(0), t.rows(0)), (v(&["path", "value"]), rows.clone()));
+        // a session that says nothing of the delimiter, or one that does not fit
+        for delimiter in [None, Some("kv".to_string())] {
+            let mut s = as_json.clone();
+            s.groups[0].buffers[0].delimiter = delimiter;
+            let mut t = open();
+            load_session(&mut t.app, &s, On::Open);
+            t.turn();
+            assert_eq!((t.columns(0), t.rows(0)), (v(&["path", "value"]), rows.clone()));
+        }
+    }
+
+    /// The text is held to the limits too.
+    #[test]
+    fn the_text_of_a_document_is_held_to_the_limit() {
+        let mut t = live(&["--max-lines", "100", "--at-limit", "drop"]);
+        let n = 5_000;
+        let text: String = "top:\n".chars().chain((0..n).flat_map(|i| format!("  k{i}: {i}\n").chars().collect::<Vec<_>>())).collect();
+        crate::input::pump(text.as_bytes(), t.source, None, &t.app.tx);
+        t.finish();
+        assert_eq!(t.rows(0).last().unwrap(), &v(&["top.k4999", "4999"]));
+        crate::actions::do_switch(&mut t.app, "raw");
+        t.turn();
+        assert!(t.rows(0).len() <= 113, "{}", t.rows(0).len());
+        assert_eq!(t.rows(0).last().unwrap(), &v(&["  k4999: 4999"]));
+        crate::actions::do_switch(&mut t.app, "json");
+        t.turn();
+        assert_eq!(t.rows(0).last().unwrap(), &v(&["top.k4999", "4999"]));
+    }
+
+    /// The text goes on with the input, and has the lines of the inputs it
+    /// is merged with.
+    #[test]
+    fn the_text_of_a_document_streams() {
+        let mut t = live(&[]);
+        let text = |t: &Live, l: &[&str]| t.app.tx.send(Event::Text { source: t.source, lines: l.iter().copied().collect(), yaml: true, at: now() - 1.0 }).unwrap();
+        text(&t, &["kind: Pod", "a: 1"]);
+        t.feed(&[r#"{"path": "kind", "value": "Pod"}"#, r#"{"path": "a", "value": "1"}"#]);
+        crate::actions::do_switch(&mut t.app, "raw");
+        t.turn();
+        text(&t, &["b: 2"]);
+        t.feed(&[r#"{"path": "b", "value": "2"}"#]);
+        assert_eq!(t.rows(0), [v(&["kind: Pod"]), v(&["a: 1"]), v(&["b: 2"])]);
+        // an input beside it that is no document
+        let (s, _) = t.app.inputs[t.source];
+        t.app.inputs.push((s, 0));
+        let other = t.app.inputs.len() - 1;
+        t.app.tx.send(Event::Lines { source: other, lines: ["plain"].into_iter().collect(), at: now() - 1.0 }).unwrap();
+        t.turn();
+        assert_eq!(t.rows(0).last().unwrap(), &v(&["plain"]));
+        crate::actions::do_switch(&mut t.app, "json");
+        t.turn();
+        assert_eq!(t.rows(0), [v(&["kind", "Pod"]), v(&["a", "1"]), v(&["b", "2"])]);
+        assert!(!t.app.streams.iter().any(|s| s.done));
+        t.finish();
+        assert!(t.app.streams.iter().all(|s| s.done));
+    }
+
     #[test]
     fn a_guessed_format_is_saved_with_new_names() {
         let lines = [
@@ -1685,6 +1921,21 @@ mod control {
     }
 
     // ── another delimiter ──
+
+    /// The text of a document, and not the JSON that was made of it.
+    #[test]
+    fn a_view_can_split_the_text_of_a_document() {
+        let mut l = live(&[]);
+        crate::input::pump("# a pod\nkind: Pod\nmeta:\n  name: a\n".as_bytes(), l.source, None, &l.app.tx);
+        l.finish();
+        let rows = l.rows(0);
+        l.ok("create_view", json!({"group": 0, "source_tab": 0, "delimiter": "raw"}));
+        assert_eq!(l.view_rows(1), [v(&["# a pod"]), v(&["kind: Pod"]), v(&["meta:"]), v(&["  name: a"])]);
+        l.refused("create_view", json!({"group": 0, "source_tab": 0, "delimiter": "\", \""}), "no line has the delimiter");
+        assert_eq!(l.rows(0), rows);
+        let r = l.ok("create_view", json!({"group": 1, "source_tab": 1, "delimiter": "yaml"}));
+        assert_eq!((&r["delimiter"], l.view_rows(2)), (&json!("yaml"), rows));
+    }
 
     #[test]
     fn a_view_can_split_the_lines_another_way() {

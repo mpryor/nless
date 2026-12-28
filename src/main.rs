@@ -48,6 +48,7 @@ mod timefmt;
 mod types;
 mod ui;
 mod wrappers;
+mod yaml;
 #[cfg(test)]
 mod detect_tests;
 #[cfg(test)]

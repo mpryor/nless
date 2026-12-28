@@ -711,6 +711,7 @@ fn delim_value(d: &Delimiter) -> Option<String> {
         Delimiter::DoubleSpace => Some("  ".into()),
         Delimiter::Raw => Some("raw".into()),
         Delimiter::Json => Some("json".into()),
+        Delimiter::Yaml => Some("yaml".into()),
         Delimiter::Kv => Some("kv".into()),
         Delimiter::Regex { .. } => None,
     }
@@ -934,7 +935,8 @@ fn delimiters_match(t: &Tab, s: &BufferState) -> bool {
         return matches!(cur, Some(Delimiter::Regex { pattern, .. }) if pattern == r);
     }
     if let Some(d) = s.delimiter.as_deref().filter(|d| !d.is_empty()) {
-        return cur.and_then(delim_value).as_deref() == Some(d);
+        // (YAML was saved as JSON before it had a name)
+        return cur.and_then(delim_value).as_deref() == Some(d) || (d == "json" && matches!(cur, Some(Delimiter::Yaml)));
     }
     cur.is_none()
 }
@@ -973,7 +975,7 @@ pub fn apply_state(t: &mut Tab, d: &mut Data, s: &BufferState, notes: &mut Notes
 
     // 1. delimiter, and the first line as it was read: a session from
     // before a table could be found to have no header had one
-    let header_line = s.delimiter.as_deref().is_some_and(|d| !matches!(d, "" | "raw" | "json"))
+    let header_line = s.delimiter.as_deref().is_some_and(|d| !matches!(d, "" | "raw" | "json" | "yaml"))
         && s.delimiter_regex.as_deref().is_none_or(str::is_empty)
         && !s.raw_mode;
     let header_differs = header_line && t.parse.splitter.as_ref().is_some_and(|sp| sp.headless != s.no_header);
@@ -1225,15 +1227,21 @@ pub(crate) fn apply_to(app: &mut App, gi: usize, ti: usize, s: &BufferState) -> 
         t.pending = Some(Box::new(s.clone()));
         return vec![];
     }
-    if !delimiters_match(t, s) {
-        let value = s.delimiter.as_deref().filter(|_| s.delimiter_regex.as_deref().is_none_or(str::is_empty));
-        crate::joined::prepare(app, gi, ti, value.unwrap_or_default());
+    let mut notes = Notes::default();
+    let mut s = std::borrow::Cow::Borrowed(s);
+    if !delimiters_match(t, &s) {
+        let given = |d: &Option<String>| d.clone().filter(|d| !d.is_empty());
+        let value = given(&s.delimiter_regex).or_else(|| given(&s.delimiter)).or_else(|| s.raw_mode.then(|| "raw".to_string()));
+        if value.is_some_and(|v| !crate::joined::switch(app, gi, ti, &v, &mut notes)) {
+            // the lines stay split as they are
+            let s = s.to_mut();
+            (s.delimiter, s.delimiter_regex, s.delimiter_name, s.raw_mode) = (None, None, None, false);
+        }
     }
     let App { groups, streams, .. } = app;
     let t = &mut groups[gi].tabs[ti];
     let d = &mut streams[t.stream].data;
-    let mut notes = Notes::default();
-    let skipped = apply_state(t, d, s, &mut notes);
+    let skipped = apply_state(t, d, &s, &mut notes);
     app.show_notes(notes);
     app.dirty = true;
     skipped

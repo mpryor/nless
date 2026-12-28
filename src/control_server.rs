@@ -423,7 +423,7 @@ impl App {
         let table = &d.tables[b.table];
         // (the lines of a tab on joined JSON or merged inputs are not
         // numbered as those of a file are)
-        let numbered = t.origin.is_none() && !t.parse.merged;
+        let numbered = t.origin.is_none() && self.streams[t.stream].written.is_none() && !t.parse.merged;
         let show = |l: u32, fields: Option<usize>| {
             let l = l as usize;
             let mut m = Map::new();

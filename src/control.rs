@@ -569,6 +569,7 @@ pub fn delimiter_value(d: &Delimiter) -> String {
         Delimiter::DoubleSpace => "  ".into(),
         Delimiter::Raw => "raw".into(),
         Delimiter::Json => "json".into(),
+        Delimiter::Yaml => "yaml".into(),
         Delimiter::Kv => "kv".into(),
         Delimiter::Regex { pattern, .. } => pattern.clone(),
     }
@@ -732,6 +733,7 @@ fn read_delimiter(given: &str) -> Result<(String, Option<String>), String> {
         "pipe" | "\\|" => "|",
         "semicolon" => ";",
         "space-aligned" => "space+",
+        "yaml" | "yml" => "yaml",
         _ => given,
     };
     match FRegex::new(&crate::delimiter::to_rust_regex(value)) {
@@ -769,10 +771,10 @@ impl App {
         };
         let new = crate::ingest::parse_delimiter_input(&value)?;
         if header.is_some() && crate::ingest::headerless(&new) {
-            return Err("'header' is for delimited text: raw lines, JSON, log formats and regexes have no header line".into());
+            return Err("'header' is for delimited text: raw lines, JSON, YAML, log formats and regexes have no header line".into());
         }
         if let Delimiter::Str(s) = &new {
-            let lines = &self.streams[t.stream].data.lines;
+            let lines = &crate::joined::source(self, t).ok_or("the source tab is still loading")?.0.lines;
             if !(0..lines.len()).any(|i| lines.get(i).contains(s.as_str())) {
                 return Err(format!(
                     "no line has the delimiter {} in it; it is taken as plain text unless it is a regex with named groups",

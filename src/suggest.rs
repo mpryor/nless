@@ -1313,7 +1313,7 @@ const AT_LIMIT: [(&str, &str); 3] = [
     ("disconnect", "at the limit, close the input for good: its writer is let go"),
 ];
 
-const DELIMITERS: [(&str, &str); 8] = [
+const DELIMITERS: [(&str, &str); 9] = [
     ("\\t", "tab"),
     (",", "comma"),
     ("|", "pipe"),
@@ -1322,6 +1322,7 @@ const DELIMITERS: [(&str, &str); 8] = [
     ("space+", "two or more spaces, so a value may hold single spaces"),
     ("raw", "no splitting: each line is one column"),
     ("json", "a JSON object on each line: its keys are the columns"),
+    ("yaml", "a YAML document: a row for each value, or for each item of a list"),
 ];
 
 const COLUMN_TYPES: [(&str, &str); 4] = [

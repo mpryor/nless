@@ -59,6 +59,9 @@ pub struct Stream {
     pub joined: Option<crate::joined::Feed>,
     /// The stream those lines are in.
     pub input: Option<usize>,
+    /// The text its lines were made from, where they are the rows of a
+    /// document: in a stream of its own, for a tab that is not on JSON.
+    pub written: Option<crate::joined::Written>,
     /// Lines a table of the stream ended at with another table under it,
     /// which was opened in a tab or left out ([`App::end_tables`]).
     pub tables_at: Vec<usize>,
@@ -720,6 +723,7 @@ impl App {
             started: Instant::now(),
             joined: None,
             input: None,
+            written: None,
             tables_at: vec![],
             fits: None,
             closed: None,
@@ -751,8 +755,8 @@ impl App {
         {
             self.streams[stream].data.lines.expect(m.len() as usize);
         }
-        let json = self.opts.delimiter.as_deref().map(|d| d == "json");
-        if let Some(c) = input::spawn(src, id, json, self.tx.clone(), self.gate.clone()) {
+        let told = self.opts.delimiter.as_deref().map(input::Told::by);
+        if let Some(c) = input::spawn(src, id, told, self.tx.clone(), self.gate.clone()) {
             self.streams[stream].child = Some(c);
         }
     }
@@ -975,6 +979,12 @@ impl App {
                         self.stalled.push_front(Event::Lines { source, lines: rest, at });
                     }
                     n += fit;
+                    crate::joined::also_written(self, source, fit);
+                }
+                Event::Text { source, lines, yaml, at } => {
+                    self.gate.took(lines.text().len());
+                    taken += lines.text().len() as u64;
+                    crate::joined::written(self, source, &lines, yaml, at);
                 }
                 Event::Paced { source } => {
                     self.streams[self.inputs[source].0].paced = true;

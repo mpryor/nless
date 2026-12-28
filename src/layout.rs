@@ -27,10 +27,10 @@ pub struct Preview {
 }
 
 /// A tab's lines as they came, how they were split, and into which table.
-type Source<'a> = (&'a Data, &'a ingest::Parse, usize);
+type Source<'a> = crate::joined::Source<'a>;
 
 /// The tab's lines: those before the header, the header, then the rest.
-fn line_ids((d, p, table): Source) -> (Vec<u32>, usize) {
+fn line_ids((d, p, table, _): Source) -> (Vec<u32>, usize) {
     let plan = &d.tables[table].plan;
     let mut lead = p.preamble.clone();
     lead.extend(p.header.filter(|h| plan.first() != Some(h)));
@@ -41,7 +41,7 @@ fn line_ids((d, p, table): Source) -> (Vec<u32>, usize) {
 /// Up to `SAMPLE` lines: the first ones, then blocks spread evenly.
 fn sample(s: Source<'_>) -> Vec<&str> {
     let (lead, n) = line_ids(s);
-    let (d, _, table) = s;
+    let (d, _, table, _) = s;
     let plan = &d.tables[table].plan;
     // (a table that ended is rated by its own lines, as it was read: what
     // is under it is another table, or a note)
@@ -100,7 +100,7 @@ fn delimiter_confidence(d: &Delimiter, lines: &[&str], inferred: &Delimiter) -> 
         return if is_inferred { 0.5 } else { 0.2 };
     }
     let (share, columns) = lf::even_columns(lines, d);
-    let kind = if matches!(d, Delimiter::Json) {
+    let kind = if d.of_objects() {
         0.98
     } else if matches!(d, Delimiter::Kv) {
         // above the spaces between the pairs, below a delimiter with a header
@@ -125,18 +125,23 @@ fn spaced_header(lines: &[&str]) -> bool {
 
 /// Every plain delimiter as (typed, delimiter, confidence).
 fn rated_delimiters(src: Source, lines: &[&str], inferred: &Delimiter) -> Vec<(&'static str, Delimiter, f64)> {
-    let spread_json = crate::joined::preview(src.1, &src.0.tables[src.2], &src.0.lines).is_some();
+    let document = crate::joined::preview(src, false);
+    // YAML is offered only where the text is YAML, and not as JSON
+    let yaml = document.as_ref().is_some_and(|(d, _)| d.yaml).then_some("yaml");
+    let spread_json = document.is_some() && yaml.is_none();
     // space+ first: of two that split alike it says more
     // the bar of a table drawn with box lines is offered only where it is
     let bar = matches!(inferred, Delimiter::Str(b) if b == "│").then_some("│");
     [",", "\\t", "space+", "space", "|", ";", ":", "json", "kv", "raw"]
         .into_iter()
         .chain(bar)
+        .chain(yaml)
         .filter_map(|v| Some((v, ingest::parse_delimiter_input(v).ok()?)))
         .map(|(v, d)| {
             let conf = match &d {
                 // objects over several lines: no line says so by itself
                 Delimiter::Json if spread_json => 0.98,
+                Delimiter::Yaml => 0.99,
                 d => delimiter_confidence(d, lines, inferred),
             };
             (v, d, conf)
@@ -189,7 +194,7 @@ fn delimiter_entries(src: Source, lines: &[&str], inferred: &Delimiter, history:
         all.push((conf, h.clone(), columns_text(n)));
     }
     for (v, d, conf) in rated {
-        let n = if matches!(d, Delimiter::Raw | Delimiter::Json) { 0 } else { lf::even_columns(lines, &d).1 };
+        let n = if matches!(d, Delimiter::Raw | Delimiter::Json | Delimiter::Yaml) { 0 } else { lf::even_columns(lines, &d).1 };
         all.push((conf, v.to_string(), columns_text(n)));
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -522,6 +527,7 @@ pub fn refresh(app: &mut App) {
             let name = spaces.map_or(value.to_string(), |d| d.display());
             let msg = match value {
                 "json" => "No complete JSON object in these lines".to_string(),
+                "yaml" => ingest::NOT_YAML.to_string(),
                 _ => format!("{name} does not split these lines"),
             };
             app.cur_tab_mut().unwrap().flash(msg);
@@ -538,14 +544,14 @@ fn delimiter_compiles(v: &str) -> bool {
 /// Whether the delimiter made anything of the lines.
 fn splits((t, _): &(Tab, Data)) -> bool {
     let Some(b) = &t.buf else { return false };
-    let whole = matches!(t.parse.delimiter(), Some(Delimiter::Raw | Delimiter::Json | Delimiter::Regex { .. }));
+    let whole = matches!(t.parse.delimiter(), Some(Delimiter::Raw | Delimiter::Json | Delimiter::Yaml | Delimiter::Regex { .. }));
     b.len() > 0 && (whole || b.visible().len() > 1)
 }
 
 /// What choosing `value` would show: the same switch, on a copy of the first lines.
 fn build(t: &Tab, src: Source, name: &str, value: &str) -> Option<(Tab, Data)> {
     let total = line_ids(src).1;
-    let joined = (value == "json").then(|| crate::joined::preview(src.1, &src.0.tables[src.2], &src.0.lines)).flatten();
+    let joined = matches!(value, "json" | "yaml").then(|| crate::joined::preview(src, value == "yaml")).flatten();
     let objects = joined.is_some();
     let (mut d, mut p) = joined.unwrap_or_else(|| first_lines(src));
 
@@ -579,7 +585,7 @@ fn build(t: &Tab, src: Source, name: &str, value: &str) -> Option<(Tab, Data)> {
 
 /// A copy of the first lines, split as they are now.
 fn first_lines(src: Source) -> (Data, ingest::Parse) {
-    let (d, p, table) = src;
+    let (d, p, table, _) = src;
     let table = &d.tables[table];
     let lead = line_ids(src).0;
     let plan = &table.plan[..table.plan.len().min(PREVIEW.saturating_sub(lead.len()).max(1))];
