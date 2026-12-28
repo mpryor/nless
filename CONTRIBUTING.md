@@ -52,7 +52,7 @@ nless was a Python app up to 1.18.0. That code is on the `python-1.x` branch.
 ```bash
 rustup target add wasm32-wasip1
 scripts/build-web.sh
-python3 -m http.server -d website
+python3 -m http.server --bind 127.0.0.1 -d website
 ```
 
 `web/Cargo.toml` lists the dependencies again and has to carry the same version as `Cargo.toml`; the script and CI stop when they differ.
