@@ -872,6 +872,20 @@ mod streaming {
 
     /// In a grouped view the first column is pinned, and 0 still scrolls back to it.
     #[test]
+    fn showing_columns_takes_the_names_as_they_are() {
+        let mut l = live(&[]);
+        l.feed(&["name,count(*),size", "a,1,2", "b,3,4"]);
+        l.finish();
+        crate::actions::filter_columns(&mut l.app, "size|(");
+        l.turn();
+        assert_eq!(l.columns(0), ["name", "count(*)", "size"]);
+        assert!(l.app.toasts.iter().any(|t| t.text.contains("bad column pattern")));
+        crate::actions::filter_columns(&mut l.app, "count(*)|name");
+        l.turn();
+        assert_eq!(l.columns(0), ["count(*)", "name"]);
+    }
+
+    #[test]
     fn zero_scrolls_back_past_pinned_keys() {
         let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 24)).unwrap();
         let mut draw = |l: &mut Live| {

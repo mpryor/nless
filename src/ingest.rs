@@ -471,20 +471,33 @@ pub fn apply_cli(buf: &mut Buffer, o: &Options, notes: &mut Notes) {
     }
 }
 
-/// `_apply_initial_column_filter` (`-c`).
+/// `_apply_initial_column_filter` (`-c`). A part that is a column's name
+/// shows that column, whatever the name means as a regex (`count(*)`).
 pub fn apply_column_filter(columns: &mut [Column], spec: &str) -> Result<(), String> {
-    let regexes: Vec<fancy_regex::Regex> = split_column_pattern(spec)
-        .into_iter()
-        .map(|n| {
-            fancy_regex::Regex::new(&format!("(?i){}", py_regex(py_strip(n))))
-                .map_err(|e| format!("bad column pattern {}: {e}", crate::batch::py_repr(spec)))
-        })
-        .collect::<Result<_, _>>()?;
+    let names: Vec<String> = columns
+        .iter()
+        .filter(|c| !c.is_metadata() && !c.pinned)
+        .map(|c| py_strip(&c.name).to_lowercase())
+        .collect();
+    let mut parts: Vec<(String, Option<fancy_regex::Regex>)> = Vec::new();
+    for part in split_column_pattern(spec, &names) {
+        let part = py_strip(part);
+        let name = part.to_lowercase();
+        let re = match fancy_regex::Regex::new(&format!("(?i){}", py_regex(part))) {
+            Ok(re) => Some(re),
+            Err(_) if names.contains(&name) => None,
+            Err(e) => return Err(format!("bad column pattern {}: {e}", crate::batch::py_repr(spec))),
+        };
+        parts.push((name, re));
+    }
     for col in columns.iter_mut() {
         if col.is_metadata() || col.pinned {
             continue;
         }
-        let hit = regexes.iter().position(|r| r.is_match(&col.name).unwrap_or(false));
+        let name = py_strip(&col.name).to_lowercase();
+        let hit = parts
+            .iter()
+            .position(|(n, re)| *n == name || re.as_ref().is_some_and(|r| r.is_match(&col.name).unwrap_or(false)));
         match hit {
             Some(i) => {
                 col.hidden = false;
@@ -499,47 +512,69 @@ pub fn apply_column_filter(columns: &mut [Column], spec: &str) -> Result<(), Str
     Ok(())
 }
 
-/// Split `-c` on top-level `|`, keeping groups, classes and escapes whole.
-fn split_column_pattern(spec: &str) -> Vec<&str> {
+/// Split `-c` on top-level `|`, keeping groups, classes, escapes and the
+/// column names (in lower case) whole.
+fn split_column_pattern<'s>(spec: &'s str, names: &[String]) -> Vec<&'s str> {
     let mut parts = Vec::new();
     let mut start = 0;
+    while let Some(end) = column_part_end(&spec[start..], names) {
+        parts.push(&spec[start..start + end]);
+        start += end + 1;
+    }
+    parts.push(&spec[start..]);
+    parts
+}
+
+/// Where the `|` after the first part is, if there is one.
+fn column_part_end(rest: &str, names: &[String]) -> Option<usize> {
+    let is_name = |part: &str| names.contains(&py_strip(part).to_lowercase());
+    if is_name(rest) {
+        return None;
+    }
+    if let Some((i, _)) = rest.rmatch_indices('|').find(|&(i, _)| is_name(&rest[..i])) {
+        return Some(i);
+    }
     let mut depth = 0usize;
-    let mut in_class = false;
+    // classes nest: `[[:alpha:]|_]`
+    let mut class_depth = 0usize;
     let mut class_first = false;
     let mut escaped = false;
-    for (i, c) in spec.char_indices() {
+    for (i, c) in rest.char_indices() {
         if escaped {
             escaped = false;
+            class_first = false;
             continue;
         }
         if c == '\\' {
             escaped = true;
             continue;
         }
-        if in_class {
-            if c == ']' && !class_first {
-                in_class = false;
-            } else if !(c == '^' && class_first) {
-                class_first = false;
+        if class_depth > 0 {
+            match c {
+                '^' if class_first && rest[..i].ends_with('[') => continue,
+                ']' if !class_first => class_depth -= 1,
+                '[' => {
+                    class_depth += 1;
+                    class_first = true;
+                    continue;
+                }
+                _ => {}
             }
+            class_first = false;
             continue;
         }
         match c {
             '[' => {
-                in_class = true;
+                class_depth = 1;
                 class_first = true;
             }
             '(' => depth += 1,
             ')' => depth = depth.saturating_sub(1),
-            '|' if depth == 0 => {
-                parts.push(&spec[start..i]);
-                start = i + 1;
-            }
+            '|' if depth == 0 => return Some(i),
             _ => {}
         }
     }
-    parts.push(&spec[start..]);
-    parts
+    None
 }
 
 /// Lines a table left out, how many, and up to 200 of them.
@@ -1326,11 +1361,45 @@ mod tests {
 
     #[test]
     fn column_patterns_split_only_at_top_level() {
-        assert_eq!(split_column_pattern("a|b"), ["a", "b"]);
-        assert_eq!(split_column_pattern("^(a|b)$|c"), ["^(a|b)$", "c"]);
-        assert_eq!(split_column_pattern(r"a\|b|c"), [r"a\|b", "c"]);
-        assert_eq!(split_column_pattern("[a|b]|c"), ["[a|b]", "c"]);
-        assert_eq!(split_column_pattern("[]|]|c"), ["[]|]", "c"]);
+        let split = |spec| split_column_pattern(spec, &[]);
+        assert_eq!(split("a|b"), ["a", "b"]);
+        assert_eq!(split("a||b|"), ["a", "", "b", ""]);
+        assert_eq!(split("^(a|b)$|c"), ["^(a|b)$", "c"]);
+        assert_eq!(split(r"a\|b|c"), [r"a\|b", "c"]);
+        assert_eq!(split("[a|b]|c"), ["[a|b]", "c"]);
+        assert_eq!(split("[]|]|c"), ["[]|]", "c"]);
+        assert_eq!(split("[^]|]|c"), ["[^]|]", "c"]);
+        assert_eq!(split(r"[\]|]|c"), [r"[\]|]", "c"]);
+        assert_eq!(split("[^^]|c"), ["[^^]", "c"]);
+        assert_eq!(split("[[:alpha:]|_]+|c"), ["[[:alpha:]|_]+", "c"]);
+    }
+
+    #[test]
+    fn column_patterns_keep_names_whole() {
+        let names = ["low (".to_string(), "a|b".to_string()];
+        assert_eq!(split_column_pattern("Low (|c|a|B|d", &names), ["Low (", "c", "a|B", "d"]);
+        assert_eq!(split_column_pattern("c|a|b", &names), ["c", "a|b"]);
+    }
+
+    #[test]
+    fn a_column_is_found_by_its_name_whatever_the_name_means_as_a_regex() {
+        let mut d = data_of(&["name,count(*),PORT(S),low (,username", "a,1,80,2,x"]);
+        let mut p = Parse::default();
+        let mut n = Notes::default();
+        let b = setup(&mut d, &mut p, None, None, None, &mut n).unwrap();
+        let shown = |spec: &str| {
+            let mut cols = b.columns.clone();
+            apply_column_filter(&mut cols, spec).map(|()| {
+                let mut v: Vec<_> = cols.iter().filter(|c| !c.hidden && !c.is_metadata()).collect();
+                v.sort_by_key(|c| c.render);
+                v.iter().map(|c| c.name.clone()).collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(shown("count(*)|port(s)").unwrap(), ["count(*)", "PORT(S)"]);
+        assert_eq!(shown("low (|count(*)").unwrap(), ["low (", "count(*)"]);
+        // a name is still a pattern too
+        assert_eq!(shown("name").unwrap(), ["name", "username"]);
+        assert!(shown("name|size(*").is_err());
     }
 
     #[test]
