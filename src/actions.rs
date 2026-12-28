@@ -1739,7 +1739,10 @@ pub fn filter_columns(app: &mut App, v: &str) {
         }
     } else {
         let n_pinned = cols.iter().filter(|c| c.pinned && !c.hidden).count();
-        ingest::apply_column_filter(&mut cols, v);
+        if let Err(e) = ingest::apply_column_filter(&mut cols, v) {
+            app.notify(e, Severity::Error);
+            return;
+        }
         for c in cols.iter_mut() {
             if !c.pinned && !c.hidden {
                 c.render += n_pinned;

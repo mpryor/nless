@@ -89,3 +89,26 @@ fn lines_left_out_are_counted() {
     assert_eq!((code, out.as_str()), (0, "a,b,c\r\n1,2,3\r\n4,5,6\r\n"));
     assert_eq!(err, "nless: 2 lines left out: not 3 columns like the header (first: line 3)\n");
 }
+
+/// Column patterns with groups are whole regexes in batch mode too, and bad
+/// patterns fail instead of matching nothing.
+#[test]
+fn columns_filter_handles_grouped_patterns() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("c.csv");
+    std::fs::write(&path, "method,path,status,size\nGET,/a,200,10\nPOST,/b,500,20\n").unwrap();
+    let path = path.to_str().unwrap();
+
+    let (code, out, err) = run(&["--no-tui", "-c", "^(path|status)$", path]);
+    assert_eq!((code, out.as_str(), err.as_str()), (0, "path,status\r\n/a,200\r\n/b,500\r\n", ""));
+
+    let (code, out, err) = run(&["--no-tui", "-c", "^(method|path|status|size)$", path]);
+    assert_eq!(
+        (code, out.as_str(), err.as_str()),
+        (0, "method,path,status,size\r\nGET,/a,200,10\r\nPOST,/b,500,20\r\n", "")
+    );
+
+    let (code, _, err) = run(&["--no-tui", "-c", "(", path]);
+    assert_eq!(code, 1);
+    assert!(err.contains("bad column pattern"), "{err}");
+}
