@@ -150,7 +150,9 @@ pub fn py_json_indent(v: &Value, indent: usize) -> String {
 pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
-    let tmp = dir.join(format!(".{}.{}.tmp", path.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    // (on the website there are no processes, and asking for the id panics)
+    let id = if cfg!(target_os = "wasi") { 0 } else { std::process::id() };
+    let tmp = dir.join(format!(".{}.{id}.tmp", path.file_name().unwrap_or_default().to_string_lossy()));
     let r = (|| {
         let mut f = fs::File::create(&tmp)?;
         f.write_all(text.as_bytes())?;

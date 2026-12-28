@@ -1,0 +1,40 @@
+# nless for the terminal on nless.dev: the program's own sources, compiled to
+# WebAssembly.  Build it with scripts/build-web.sh.
+[package]
+name = "nless-web"
+version = "2.2.1"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ahash = "0.8.17"
+anyhow = "1.0.105"
+chrono = "0.4.46"
+chrono-tz = "0.10.4"
+clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
+crossterm = { package = "keys", path = "keys" }
+fancy-regex = "0.21.0"
+indexmap = { version = "2.15.0", features = ["serde"] }
+memchr = "2.8.4"
+ratatui = { version = "0.30.2", default-features = false }
+rayon = "1.12.0"
+regex = "1.13.2"
+regex-syntax = "0.8.12"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "arbitrary_precision"] }
+unicode-width = "0.2.3"
+sha2 = "0.10"
+num-bigint = "0.5.1"
+num-integer = "0.1.47"
+num-traits = "0.2.19"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

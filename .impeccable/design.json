@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-28T18:57:25+00:00",
+  "title": "Design System: nless website",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Logo Charcoal",
+        "canonical": "#101719",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Off-white",
+        "canonical": "oklch(96% 0.008 150)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Grey",
+        "canonical": "oklch(76% 0.012 200)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "color-mix(in oklab, oklch(96% 0.008 150) 24%, #101719)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Logo Green",
+        "canonical": "#0bea1b",
+        "tonalRamp": [
+          "oklch(15% 0.060 143)",
+          "oklch(26% 0.100 143)",
+          "oklch(38% 0.140 143)",
+          "oklch(50% 0.170 143)",
+          "oklch(62% 0.200 143)",
+          "oklch(74% 0.200 143)",
+          "oklch(85% 0.180 143)",
+          "oklch(95% 0.060 143)"
+        ]
+      },
+      "accent-2": {
+        "role": "primary",
+        "displayName": "Lifted Green",
+        "canonical": "oklch(88% 0.2 143)",
+        "tonalRamp": [
+          "oklch(15% 0.060 143)",
+          "oklch(26% 0.100 143)",
+          "oklch(38% 0.140 143)",
+          "oklch(50% 0.170 143)",
+          "oklch(62% 0.200 143)",
+          "oklch(74% 0.200 143)",
+          "oklch(85% 0.180 143)",
+          "oklch(95% 0.060 143)"
+        ]
+      },
+      "accent-ink": {
+        "role": "neutral",
+        "displayName": "Near-black",
+        "canonical": "oklch(17% 0.02 160)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus Yellow",
+        "canonical": "oklch(90% 0.17 100)",
+        "tonalRamp": [
+          "oklch(15% 0.051 100)",
+          "oklch(26% 0.085 100)",
+          "oklch(38% 0.119 100)",
+          "oklch(50% 0.145 100)",
+          "oklch(62% 0.170 100)",
+          "oklch(74% 0.170 100)",
+          "oklch(85% 0.153 100)",
+          "oklch(95% 0.051 100)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Terminal Black",
+        "canonical": "oklch(15.5% 0.008 215)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "ground-2": {
+        "role": "neutral",
+        "displayName": "Terminal Tint 2",
+        "canonical": "oklch(20% 0.01 215)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "ground-3": {
+        "role": "neutral",
+        "displayName": "Terminal Tint 3",
+        "canonical": "oklch(28% 0.014 215)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "on-ground": {
+        "role": "neutral",
+        "displayName": "Off-white (panel)",
+        "canonical": "oklch(96% 0.008 150)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "on-ground-2": {
+        "role": "neutral",
+        "displayName": "Light Grey (panel)",
+        "canonical": "oklch(83% 0.012 180)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "on-ground-muted": {
+        "role": "neutral",
+        "displayName": "Quiet Grey (panel)",
+        "canonical": "oklch(70% 0.012 200)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "ground-rule": {
+        "role": "neutral",
+        "displayName": "Panel Hairline",
+        "canonical": "oklch(36% 0.014 215)",
+        "tonalRamp": [
+          "oklch(15% 0.004 215)",
+          "oklch(26% 0.006 215)",
+          "oklch(38% 0.008 215)",
+          "oklch(50% 0.010 215)",
+          "oklch(62% 0.012 215)",
+          "oklch(74% 0.012 215)",
+          "oklch(85% 0.011 215)",
+          "oklch(95% 0.004 215)"
+        ]
+      },
+      "ground-signal": {
+        "role": "primary",
+        "displayName": "Typed Green",
+        "canonical": "#0bea1b",
+        "tonalRamp": [
+          "oklch(15% 0.060 143)",
+          "oklch(26% 0.100 143)",
+          "oklch(38% 0.140 143)",
+          "oklch(50% 0.170 143)",
+          "oklch(62% 0.200 143)",
+          "oklch(74% 0.200 143)",
+          "oklch(85% 0.180 143)",
+          "oklch(95% 0.060 143)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The one page headline."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The Install head."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Fact labels."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The sentence under the headline."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Commands, keys and terminal output."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Button background changes, with dur-short."
+      },
+      {
+        "name": "dur-short",
+        "value": "220ms",
+        "purpose": "Button background changes."
+      },
+      {
+        "name": "arrival-hold",
+        "value": "1300ms",
+        "purpose": "How long the raw log stays before the fields move."
+      },
+      {
+        "name": "arrival-move",
+        "value": "800ms cubic-bezier(0.65, 0, 0.35, 1)",
+        "purpose": "Each log field moves to its column, once on load."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stacked",
+        "value": "60rem"
+      },
+      {
+        "name": "phone",
+        "value": "40rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Install Row",
+      "kind": "custom",
+      "refersTo": "button-copy",
+      "description": "A command with a copy button.",
+      "html": "<div class=\"ds-cmd\"><code>brew install nless</code><button type=\"button\">Copy</button></div>",
+      "css": ".ds-cmd { font-family: \"Anek Latin\", ui-sans-serif, system-ui, sans-serif; font-size: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; background: #101719; color: oklch(96% 0.008 150); border-bottom: 1px solid color-mix(in oklab, oklch(96% 0.008 150) 24%, #101719); } .ds-cmd code { font-family: \"JetBrains Mono\", ui-monospace, Menlo, monospace; font-variant-ligatures: none; white-space: nowrap; } .ds-cmd button { font: inherit; font-weight: 700; min-height: 44px; min-width: 5rem; padding: 0.1em 16px 0; border: 0; border-radius: 0; background: #0bea1b; color: oklch(17% 0.02 160); cursor: pointer; transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-cmd button:hover { background: oklch(88% 0.2 143); } .ds-cmd button:active { transform: translateY(1px); } .ds-cmd button:focus-visible { outline: 2px solid oklch(90% 0.17 100); outline-offset: 2px; }"
+    },
+    {
+      "name": "Terminal Panel",
+      "kind": "custom",
+      "refersTo": "terminal-panel",
+      "description": "nless running in the page, drawn as text. This excerpt is static.",
+      "html": "<div class=\"ds-term\"><p><code>nless -c 'method|path|status' access.log</code></p><pre><i class=\"ds-a ds-H ds-B\">method   path              status #   </i>\n<i class=\"ds-k ds-C ds-B\">POST     </i><i class=\"ds-a ds-E\">/api/payments  </i><i class=\"ds-E\">   </i><i class=\"ds-b ds-E\">201     </i>\n<i class=\"ds-b\">GET   </i>   <i class=\"ds-a\">/api/orders    </i>   <i class=\"ds-b\">200     </i>   \n<i class=\"ds-b\">GET   </i>   <i class=\"ds-a\">/api/orders    </i>   <i class=\"ds-b\">200     </i>\n<i class=\"ds-b\">GET   </i>   <i class=\"ds-a\">/api/orders    </i>   <i class=\"ds-b\">200     </i>   </pre></div>",
+      "css": ".ds-term { font-family: \"Anek Latin\", ui-sans-serif, system-ui, sans-serif; font-size: 18px; padding: 16px; background: oklch(15.5% 0.008 215); color: oklch(96% 0.008 150); } .ds-term p { margin: 0 0 12px; color: oklch(83% 0.012 180); font-size: 16px; } .ds-term code { font-family: \"JetBrains Mono\", ui-monospace, Menlo, monospace; font-variant-ligatures: none; color: #0bea1b; font-size: 0.94em; } .ds-term pre { font-family: \"JetBrains Mono\", ui-monospace, Menlo, monospace; font-variant-ligatures: none; margin: 0; overflow: hidden; font-size: 14px; line-height: 1.45; } .ds-term i { font-style: normal; } .ds-b { color: oklch(83% 0.012 180); } .ds-g { color: #0bea1b; } .ds-m { color: oklch(70% 0.012 200); } .ds-B { font-weight: 700; } .ds-H { background: oklch(28% 0.014 215); } .ds-C { background: #0bea1b; color: oklch(17% 0.02 160); }"
+    },
+    {
+      "name": "Key",
+      "kind": "custom",
+      "description": "A key to press.",
+      "html": "<kbd class=\"ds-key\">=</kbd>",
+      "css": ".ds-key { font-family: \"JetBrains Mono\", ui-monospace, Menlo, monospace; font-variant-ligatures: none; display: inline-block; min-width: 1.7em; padding: 0 0.35em; border: 1px solid currentColor; background: #101719; color: oklch(96% 0.008 150); font-size: 15px; line-height: 1.4; text-align: center; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "One Screen",
+    "overview": "Everything a visitor needs is on one screen, without scrolling: what nless is, what it does to a real log, how to install it, what it reads and where to read more. A log arrives as a run of text and leaves as ruled columns; rules, not boxes, separate the rest.\n\nThe colors are the logo's. The page is its charcoal, which the docs site's header also uses, and the green is its green.",
+    "keyCharacteristics": [
+      "Everything on one screen, without scrolling.",
+      "The logo's charcoal and green; green only as flat fills and typed commands.",
+      "One sans at two widths: condensed bold for heads and labels, normal width for text.",
+      "Real program output as the only imagery.",
+      "Square corners, thin rules, no shadows."
+    ],
+    "rules": [
+      {
+        "name": "The Solid Green Rule",
+        "body": "Green is a flat fill or the color of a typed command. It never glows, fades or tints a background, and headings are not green.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Screen Rule",
+        "body": "Something new on the page replaces something. Longer explanations belong in the docs.",
+        "section": "layout"
+      },
+      {
+        "name": "The Real Program Rule",
+        "body": "What the terminal shows comes from nless running in the page. No output is drawn by hand, and a narrow panel gets fewer columns, not smaller type.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do show the program with real recorded output.",
+      "Do keep targets at least 44px tall.",
+      "Do check the page at 1280 by 650 and 375 by 635 after any change to its text."
+    ],
+    "donts": [
+      "Don't add a section below the screen.",
+      "Don't add another accent color, a glow, a scanline or a fake terminal window.",
+      "Don't round corners or add shadows.",
+      "Don't set running text in JetBrains Mono, or in condensed Anek Latin."
+    ]
+  }
+}

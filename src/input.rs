@@ -660,7 +660,7 @@ fn pump_inner(
     let mut out = Batcher { source, json, json_like: None, held: Vec::new(), tx, gate };
     let mut pace = Pace::new();
     loop {
-        if paused.load(Ordering::Relaxed) {
+        if !ONE_THREAD && paused.load(Ordering::Relaxed) {
             // what was read is shown: only the reading stops
             if out.send(&mut batch, false) {
                 (first, held_since) = (false, None);
@@ -674,7 +674,7 @@ fn pump_inner(
         // (a wait that is long is for a stream that is full: it is not
         // looked at a thousand times a second)
         let mut waits = 0;
-        while gate.full() && !paused.load(Ordering::Relaxed) && !shut() {
+        while !ONE_THREAD && gate.full() && !paused.load(Ordering::Relaxed) && !shut() {
             thread::sleep(Duration::from_millis(if waits < 200 { 1 } else { 20 }));
             waits += 1;
         }
@@ -732,6 +732,61 @@ fn pump_inner(
     Ended { error: None, said: false }
 }
 
+/// In a browser (`web/`) there is one thread, and nothing may wait on it: a
+/// file is read whole when it is opened, and the page hands over what is
+/// piped in ([`Fed`]).
+pub const ONE_THREAD: bool = cfg!(target_os = "wasi");
+
+/// Run `f` on a thread of its own, or at once where there is only one.
+pub fn background(f: impl FnOnce() + Send + 'static) {
+    if ONE_THREAD {
+        f();
+    } else {
+        thread::spawn(f);
+    }
+}
+
+/// A piped input that is handed over a part at a time.
+#[cfg(target_os = "wasi")]
+pub struct Fed {
+    source: usize,
+    json: Option<bool>,
+    tx: Sender<Event>,
+    gate: Arc<Gate>,
+    parts: usize,
+}
+
+#[cfg(target_os = "wasi")]
+thread_local! {
+    pub static FED: std::cell::RefCell<Option<Fed>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(target_os = "wasi")]
+impl Fed {
+    /// Take in `text`, which is whole lines; false when nothing is to be
+    /// read now (`:pause`), and it is to be offered again.
+    pub fn feed(&mut self, text: &[u8]) -> bool {
+        if self.gate.paused.load(Ordering::Relaxed) {
+            return false;
+        }
+        pump_inner(text, self.source, self.json, &self.tx, false, &self.gate, None);
+        self.parts += 1;
+        // more than one part is a source that is still writing
+        if self.parts == 2 {
+            let _ = self.tx.send(Event::Paced { source: self.source });
+        }
+        true
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.gate.is_closed(self.source)
+    }
+
+    pub fn end(self) {
+        let _ = self.tx.send(Event::Done { source: self.source, error: None });
+    }
+}
+
 /// Start reading stdin, a file or a command on a thread.
 pub enum Source {
     Stdin,
@@ -741,8 +796,14 @@ pub enum Source {
 
 pub fn spawn(src: Source, source: usize, json: Option<bool>, tx: Sender<Event>, paused: Arc<Gate>) -> Option<Child> {
     match src {
+        #[cfg(target_os = "wasi")]
         Source::Stdin => {
-            thread::spawn(move || {
+            FED.set(Some(Fed { source, json, tx, gate: paused, parts: 0 }));
+            None
+        }
+        #[cfg(not(target_os = "wasi"))]
+        Source::Stdin => {
+            background(move || {
                 let stdin = std::io::stdin();
                 let fd = fd_of(&stdin);
                 let end = pump_inner(stdin.lock(), source, json, &tx, false, &paused, fd);
@@ -754,10 +815,10 @@ pub fn spawn(src: Source, source: usize, json: Option<bool>, tx: Sender<Event>, 
             None
         }
         Source::File(path) => {
-            thread::spawn(move || {
+            background(move || {
                 let end = match std::fs::File::open(&path) {
                     // a regular file is followed for appended lines
-                    Ok(f) if f.metadata().is_ok_and(|m| m.is_file()) => pump_inner(f, source, json, &tx, true, &paused, None),
+                    Ok(f) if f.metadata().is_ok_and(|m| m.is_file()) => pump_inner(f, source, json, &tx, !ONE_THREAD, &paused, None),
                     // (a named pipe: closed when the reader ends)
                     Ok(f) => {
                         let fd = fd_of(&f);

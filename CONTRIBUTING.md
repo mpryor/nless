@@ -44,3 +44,17 @@ A pre-release is written `2.0.0-rc.1` in `Cargo.toml`, and is `2.0.0rc1` on PyPI
 
 ## The Python version
 nless was a Python app up to 1.18.0. That code is on the `python-1.x` branch.
+
+## Website
+
+`website/` is the page for nless.dev: plain HTML, CSS and JavaScript with no build step, except for its terminal, which is this program compiled to WebAssembly from `src/` and `web/`. The `.wasm` file is not in git.
+
+```bash
+rustup target add wasm32-wasip1
+scripts/build-web.sh
+python3 -m http.server --bind 127.0.0.1 -d website
+```
+
+`web/Cargo.toml` lists the dependencies again and has to carry the same version as `Cargo.toml`; the script and CI stop when they differ.
+
+The **Website** workflow deploys it to Vercel. A release runs it after publishing, so the terminal has the released version. For a change to the page alone, run it by hand: from `main` it deploys to production, from another branch to a preview address. It needs the repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`; `vercel link` in `website/` writes the two ids to `website/.vercel/project.json`.

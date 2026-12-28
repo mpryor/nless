@@ -2146,8 +2146,14 @@ pub struct ShellCommandProvider {
     executables: Arc<OnceLock<Vec<String>>>,
 }
 
+#[cfg(not(unix))]
+pub fn scan_path_executables() -> Vec<String> {
+    vec![]
+}
+
 /// Executable names on `PATH` (`os.get_exec_path()`), first-seen deduped,
 /// sorted. Unset `PATH` falls back to Python's `os.defpath`.
+#[cfg(unix)]
 pub fn scan_path_executables() -> Vec<String> {
     use std::os::unix::fs::PermissionsExt;
     let path = std::env::var("PATH").unwrap_or_else(|_| "/bin:/usr/bin".into());
@@ -2180,7 +2186,7 @@ impl ShellCommandProvider {
     pub fn new(history: Vec<String>) -> Self {
         let executables = Arc::new(OnceLock::new());
         let e2 = executables.clone();
-        std::thread::spawn(move || {
+        crate::input::background(move || {
             let _ = e2.set(scan_path_executables());
         });
         ShellCommandProvider { history: HistoryProvider::new(history), executables }

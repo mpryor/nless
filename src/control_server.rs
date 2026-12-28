@@ -6,12 +6,17 @@
 //! request is sent to the UI loop as an `Event::Control` and answered
 //! there, so the app is only ever touched on the UI thread.
 
+#[cfg(unix)]
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::Sender;
+#[cfg(unix)]
+use std::sync::mpsc::channel;
 
 use serde_json::{Map, Value as J, json};
 
@@ -26,6 +31,7 @@ pub const PREVIEW_ROWS: i64 = 20;
 pub const MAX_REQUEST_BYTES: usize = 1 << 20;
 
 /// `socket_dir`: one socket per running nless.
+#[cfg(unix)]
 pub fn socket_dir() -> String {
     let tmp = std::env::temp_dir().to_string_lossy().trim_end_matches('/').to_string();
     let tmp = if tmp.is_empty() { "/".to_string() } else { tmp };
@@ -37,6 +43,7 @@ pub fn socket_dir() -> String {
     format!("{}/nless", base.trim_end_matches('/'))
 }
 
+#[cfg(unix)]
 pub fn uid() -> u32 {
     unsafe extern "C" {
         fn getuid() -> u32;
@@ -44,6 +51,7 @@ pub fn uid() -> u32 {
     unsafe { getuid() }
 }
 
+#[cfg(unix)]
 pub fn pid_alive(pid: i32) -> bool {
     unsafe extern "C" {
         fn kill(pid: i32, sig: i32) -> i32;
@@ -56,6 +64,7 @@ pub fn pid_alive(pid: i32) -> bool {
 }
 
 /// Remove sockets left by nless processes that died without cleaning up.
+#[cfg(unix)]
 pub fn sweep_stale_sockets(dir: &str) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
@@ -85,7 +94,14 @@ impl Drop for Server {
     }
 }
 
+/// There are no sockets in a browser (`web/`).
+#[cfg(not(unix))]
+pub fn start(_: Sender<Event>, _: Option<String>) -> Result<Server, String> {
+    Err("it needs nless in a terminal".into())
+}
+
 /// `ControlServer.start`: bind the socket and serve requests through `tx`.
+#[cfg(unix)]
 pub fn start(tx: Sender<Event>, path: Option<String>) -> Result<Server, String> {
     let path = path.unwrap_or_else(|| format!("{}/{}.sock", socket_dir(), std::process::id()));
     let dir = std::path::Path::new(&path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
@@ -124,9 +140,7 @@ pub fn start(tx: Sender<Event>, path: Option<String>) -> Result<Server, String> 
     Ok(Server { path, stopped })
 }
 
-use std::os::unix::fs::DirBuilderExt;
-
-
+#[cfg(unix)]
 fn serve(conn: UnixStream, tx: Sender<Event>) {
     let Ok(read) = conn.try_clone() else { return };
     let mut reader = BufReader::new(read);

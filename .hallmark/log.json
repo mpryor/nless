@@ -1,0 +1,32 @@
+[
+ {
+  "shape": "one screen: listings page",
+  "theme": "custom",
+  "axes": "dark/grotesk-sans/chromatic-green",
+  "hero": "one short headline over a terminal running nless itself",
+  "nav": "wordmark and four links",
+  "footer": "none",
+  "imagery": "the product, running",
+  "photos": [],
+  "entry": "a demo types two commands, then hands over the shell",
+  "fingerprint": "black #101719, logo green #0bea1b, Anek Latin condensed",
+  "sections": [
+   "headline",
+   "terminal",
+   "install",
+   "facts"
+  ],
+  "signature": "nless in the page, first shown and then yours to type in",
+  "waived": [
+   "59",
+   "77",
+   "78"
+  ],
+  "prompt": "static site for nless",
+  "date": "2026-12-28",
+  "mode": "build",
+  "open": [
+   "38i: by request"
+  ]
+ }
+]

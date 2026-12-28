@@ -1,4 +1,8 @@
 /target
+/web/target
+# Built from src/ and web/ by scripts/build-web.sh
+/website/term/nless.wasm
+.vercel
 /dist/
 /site/
 /example_data/*
