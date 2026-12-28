@@ -1,0 +1,10 @@
+NAMESPACE     NAME                       READY   STATUS             RESTARTS      AGE
+default       web-6d4cf56db6-2xkzp       1/1     Running            0             12d
+default       web-6d4cf56db6-9qwrt       1/1     Running            0             12d
+default       worker-7c9f8b5d4-hj2lm     0/1     CrashLoopBackOff   41 (3m ago)   3h
+default       postgres-0                 1/1     Running            1 (9d ago)    30d
+monitoring    prometheus-0               2/2     Running            0             30d
+monitoring    grafana-5f7d9c6b8-t4n6v    1/1     Running            0             30d
+monitoring    alertmanager-0             0/2     Pending            0             8m
+kube-system   coredns-76f75df574-lq8zc   1/1     Running            0             30d
+kube-system   coredns-76f75df574-x5v2b   1/1     Running            2 (6d ago)    30d

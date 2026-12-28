@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+<link rel="preload" href="{{ 'assets/fonts/anek-latin.woff2' | url }}" as="font" type="font/woff2" crossorigin>
+{% endblock %}
+
+{% block content %}
+{% if page.meta.index %}<div class="nd-index md-typeset">{{ super() }}</div>{% else %}{{ super() }}{% endif %}
+{% if page.previous_page or page.next_page %}
+<nav class="nd-pager" aria-label="Previous and next page">
+  {% if page.previous_page %}<a class="nd-pager__prev" rel="prev" href="{{ page.previous_page.url | url }}"><span>Previous</span> <b>{{ page.previous_page.title }}</b></a>{% endif %}
+  {% if page.next_page %}<a class="nd-pager__next" rel="next" href="{{ page.next_page.url | url }}"><span>Next</span> <b>{{ page.next_page.title }}</b></a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

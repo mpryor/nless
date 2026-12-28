@@ -1,52 +1,102 @@
 site_name: nless
 site_url: https://mpryor.github.io/nless/
-site_description: A TUI pager for exploring and analyzing tabular data with vi-like keybindings
+site_description: How to use nless, a terminal pager that turns any text into columns you can sort, filter and group
 repo_url: https://github.com/mpryor/nless
 repo_name: mpryor/nless
 
 theme:
   name: material
-  logo: assets/nless-logo.png
-  favicon: assets/nless-logo.png
+  custom_dir: overrides
+  favicon: assets/mark.svg
+  font: false
   palette:
     - scheme: slate
       primary: custom
-      accent: green
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
     - scheme: default
       primary: custom
-      accent: green
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
   features:
     - navigation.instant
     - navigation.sections
-    - toc.integrate
+    - navigation.indexes
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - toc.follow
     - content.code.copy
     - search.highlight
     - search.suggest
-    - navigation.footer
 
 nav:
-  - Home: index.md
-  - Getting Started: getting-started.md
-  - Supported Formats: formats.md
-  - Tutorials: tutorials.md
-  - Keybindings: keybindings.md
-  - Configuration: configuration.md
-  - Agent Control: agents.md
-  - Comparisons: comparisons.md
-  - Internals: internals.md
-  - The Rust Rewrite: rust-rewrite.md
-  - Contributing: contributing.md
+  - Guide:
+      - Home: index.md
+      - Install: install.md
+      - Getting started: getting-started.md
+      - How do I…?: how-to.md
+      - Supported formats: formats.md
+      - Working with an agent: agents.md
+      - Compared with other tools: comparisons.md
+      - Troubleshooting: troubleshooting.md
+  - Tutorials:
+      - tutorials/index.md
+      - Basics:
+          - Buffers, groups and other terms: tutorials/terminology.md
+          - Explore a CSV file: tutorials/csv.md
+          - Group and total rows: tutorials/pivoting.md
+          - Show, pin and move columns: tutorials/columns.md
+          - Export results: tutorials/exporting.md
+      - Reading your data:
+          - Read JSON and YAML: tutorials/json-and-yaml.md
+          - Parse text with a regex: tutorials/regex.md
+          - Split a column: tutorials/splitting-columns.md
+          - Recognize log formats: tutorials/log-formats.md
+          - Read kubectl output: tutorials/kubectl.md
+          - Read plain text: tutorials/raw-pager.md
+      - Live data:
+          - Follow live output: tutorials/streaming.md
+          - Bound an endless stream: tutorials/endless-streams.md
+          - Debug a live web server: tutorials/web-server.md
+          - Work with time: tutorials/time-windows.md
+          - Merge files: tutorials/merging.md
+      - Everyday use:
+          - Type commands in ex mode: tutorials/ex-mode.md
+          - Pin highlights: tutorials/highlights.md
+          - Save and resume a session: tutorials/sessions.md
+          - Reuse a view: tutorials/views.md
+          - Use nless in a pipeline: tutorials/pipes.md
+          - Help, settings and the mouse: tutorials/help-and-settings.md
+      - Checking and sharing:
+          - Check your numbers: tutorials/checking-numbers.md
+          - Work with an agent: tutorials/agent.md
+          - Putting it all together: tutorials/putting-it-together.md
+  - Reference:
+      - Command-line options: command-line.md
+      - Keys: keybindings.md
+      - Commands and expressions: commands.md
+      - Groups and time buckets: grouping.md
+      - How the numbers are checked: accuracy.md
+      - Recipes: recipes.md
+      - Memory and limits: memory.md
+      - Configuration: configuration.md
+  - Project:
+      - Performance: performance.md
+      - Changelog: changelog.md
+      - Internals: internals.md
+      - The Rust rewrite: rust-rewrite.md
+      - Contributing: contributing.md
 
 markdown_extensions:
   - admonition
   - pymdownx.details
   - pymdownx.keys
+  - pymdownx.highlight:
+      pygments_lang_class: true
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
@@ -57,6 +107,7 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
+      title: On this page
 
 extra_css:
   - stylesheets/extra.css
