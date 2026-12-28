@@ -90,29 +90,24 @@ fn main() {
         let code = recipe::run_replay(&r, opts.args.filename.first().map(String::as_str), &opts.args.output_format);
         std::process::exit(code);
     }
-    // Batch mode reads only the first file, and Python starts it before
-    // looking at the others.
+    if let Err(m) = known_names(&opts.args) {
+        eprintln!("nless: {m}");
+        std::process::exit(1);
+    }
     let batch = opts.batch(std::io::stdout().is_terminal());
     // Python opens the files before anything else and exits on the first
     // that cannot be read.
-    let skip = if batch { opts.filenames.len() } else { 0 };
-    for f in opts.filename.iter().chain(&opts.filenames[..opts.filenames.len() - skip]) {
+    if let Some(m) = batch.then(|| batch::refused(&opts)).flatten() {
+        eprintln!("{m}");
+        std::process::exit(1);
+    }
+    for f in opts.filename.iter().chain(&opts.filenames) {
         if let Err(m) = check_readable(f) {
             eprintln!("nless: {m}");
             std::process::exit(1);
         }
     }
     if batch {
-        // the limit is on what the TUI holds; batch output is of the whole input
-        let flag = match (opts.args.max_lines.is_some_and(|n| n > 0), opts.args.max_memory.is_some_and(|n| n > 0)) {
-            (true, _) => Some("--max-lines"),
-            (_, true) => Some("--max-memory"),
-            _ => None,
-        };
-        if let Some(flag) = flag {
-            eprintln!("nless: {flag} is for the TUI; without it the whole input is read. For the last lines of a file: tail -n N file | nless ...");
-            std::process::exit(1);
-        }
         if let Err(batch::Fatal(m)) = batch::run(&opts) {
             eprintln!("{m}");
             std::process::exit(1);
@@ -170,6 +165,24 @@ fn run_tui(app: &mut app::App, stdout_tty: bool) -> std::io::Result<()> {
     let _ = terminal::disable_raw_mode();
     let _ = term.show_cursor();
     r
+}
+
+/// Refuses a theme or a keymap there is none of.  (One that the settings name
+/// may be gone since: the default is used then.)
+fn known_names(args: &cli::Args) -> Result<(), String> {
+    let known = |what: &str, asked: &Option<String>, all: Vec<String>| match asked {
+        Some(n) if !n.is_empty() && !all.contains(n) => {
+            Err(format!("no {what} named {} (there are: {})", batch::py_repr(n), all.join(", ")))
+        }
+        _ => Ok(()),
+    };
+    if args.theme.is_some() {
+        known("theme", &args.theme, config::all_themes().into_keys().collect())?;
+    }
+    if args.keymap.is_some() {
+        known("keymap", &args.keymap, config::all_keymaps().into_keys().collect())?;
+    }
+    Ok(())
 }
 
 /// The `OSError` Python's `open()` would raise, as `str()` shows it.

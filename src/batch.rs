@@ -87,7 +87,11 @@ pub(crate) struct Text {
 }
 
 pub(crate) fn read_text(opts: &Options) -> io::Result<Text> {
-    let file = opts.filename.as_deref().filter(|f| *f != "-");
+    read_input(opts.filename.as_deref().filter(|f| *f != "-"))
+}
+
+/// A file, or standard input.
+fn read_input(file: Option<&str>) -> io::Result<Text> {
     let data = match file {
         Some(f) => read_file(f)?,
         None => {
@@ -194,12 +198,49 @@ pub(crate) fn read_lines(opts: &Options) -> io::Result<Vec<String>> {
 /// A fatal batch error: the message goes to stderr, exit code 1.
 pub struct Fatal(pub String);
 
+/// What was asked for that batch mode does not do, as an error: nothing asked
+/// for is left out without a word.
+pub fn refused(opts: &Options) -> Option<String> {
+    let a = &opts.args;
+    // the limit is on what the TUI holds; batch output is of the whole input
+    let limit = "without it the whole input is read. For the last lines of a file: tail -n N file | nless ...";
+    let app = "it does nothing with --no-tui, or with stdout piped and -f, -x, -u, -s, -c or -F (--tui opens the app there)";
+    let for_the_app = [
+        (a.max_lines.is_some_and(|n| n > 0), "--max-lines", limit),
+        (a.max_memory.is_some_and(|n| n > 0), "--max-memory", limit),
+        (a.time_window.is_some(), "--time-window", app),
+        (a.session.is_some(), "--session", app),
+    ];
+    if let Some((_, flag, why)) = for_the_app.iter().find(|f| f.0) {
+        return Some(format!("nless: {flag} is for the TUI; {why}"));
+    }
+    if !opts.merge && !opts.filenames.is_empty() {
+        return Some(format!(
+            "nless: {} files given: --no-tui reads one, or several as one table with --merge",
+            opts.filenames.len() + 1
+        ));
+    }
+    if a.output_format == "raw" {
+        let flag = if a.columns.is_some() { "--columns" } else { "--format-timestamp" };
+        if a.columns.is_some() || a.format_timestamp.is_some() {
+            return Some(format!("nless: {flag} does nothing with -o raw, which writes lines as they were read"));
+        }
+    }
+    None
+}
+
 pub fn run(opts: &Options) -> Result<(), Fatal> {
-    let text = read_text(opts).map_err(|e| Fatal(format!("nless: {e}")))?;
-    let lines = text.lines();
     let stdout = io::stdout();
     let mut out = io::BufWriter::new(stdout.lock());
-    let r = run_lines(opts, &lines, &mut out);
+    let r = if opts.merge {
+        let read = |f: &String| read_input(Some(f)).map_err(|e| Fatal(format!("nless: {f}: {e}")));
+        let texts = opts.filenames.iter().map(read).collect::<Result<Vec<_>, _>>()?;
+        let files: Vec<Vec<&str>> = texts.iter().map(Text::lines).collect();
+        run_merged(opts, &files, &mut out)
+    } else {
+        let text = read_text(opts).map_err(|e| Fatal(format!("nless: {e}")))?;
+        run_lines(opts, &text.lines(), &mut out)
+    };
     match r {
         Err(Fatal(m)) if m == "broken pipe" => Ok(()),
         r => r,
@@ -249,22 +290,77 @@ pub fn run_inner(opts: &Options, lines: &[String], w: &mut impl Write) -> Result
     run_lines(opts, &lines, w)
 }
 
-/// The rows are not held: a line is cut into its cells where it is tested,
-/// sorted by and written, on every core, so a file takes its own size in
-/// memory and little more.
+/// Whether the flags choose rows, or their order.
+fn chooses_rows(opts: &Options) -> bool {
+    !opts.filters.is_empty() || !opts.unique_keys.is_empty() || opts.sort_by.is_some()
+}
+
 fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), Fatal> {
     if lines.is_empty() {
         return Ok(());
     }
-    if opts.args.output_format == "raw" || opts.args.raw {
+    if opts.args.output_format == "raw" && !chooses_rows(opts) {
         return echo(lines, w);
     }
-    // a JSON document over many lines (an array, pretty-printed objects)
-    // becomes a line per object, as the TUI's reader regroups it, and so
-    // does YAML
-    let (regrouped, lines_of);
+    match document(opts, lines)? {
+        Some(d) => run_table(opts, &d.iter().map(String::as_str).collect::<Vec<_>>(), None, w),
+        None => run_table(opts, lines, None, w),
+    }
+}
+
+/// `--merge`: the lines of the files `opts` names as one table, each row with
+/// the name of its file (`App::open_initial`).
+pub fn run_merged(opts: &Options, files: &[Vec<&str>], w: &mut impl Write) -> Result<(), Fatal> {
+    if opts.args.output_format == "raw" && !chooses_rows(opts) {
+        return files.iter().try_for_each(|lines| echo(lines, w));
+    }
+    let mut opts = opts.clone();
+    if opts.delimiter.is_none() && crate::ingest::read_apart(files.iter().map(|f| &f[..])) {
+        eprintln!("nless: the files are not split the same way: their lines are read whole (-d sets one delimiter for all)");
+        opts.delimiter = Some("raw".into());
+    }
+    let documents = files.iter().map(|f| if f.is_empty() { Ok(None) } else { document(&opts, f) }).collect::<Result<Vec<_>, _>>()?;
+    let (mut lines, mut starts) = (vec![], vec![]);
+    for (f, d) in files.iter().zip(&documents) {
+        starts.push(lines.len());
+        match d {
+            Some(d) => lines.extend(d.iter().map(String::as_str)),
+            None => lines.extend_from_slice(f),
+        }
+    }
+    if lines.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<String> = opts.filenames.iter().map(|f| crate::app::basename(f)).collect();
+    let files = Files { names: names.iter().map(String::as_str).collect(), starts, header: None };
+    run_table(&opts, &lines, Some(files), w)
+}
+
+/// The files whose lines are read as one table.
+struct Files<'a> {
+    names: Vec<&'a str>,
+    /// The first line of each.
+    starts: Vec<usize>,
+    /// The header, which the later ones may repeat as their first line.
+    header: Option<&'a str>,
+}
+
+impl<'a> Files<'a> {
+    fn of(&self, line: usize) -> usize {
+        self.starts.partition_point(|&s| s <= line) - 1
+    }
+
+    fn repeats_header(&self, i: usize, line: &str) -> bool {
+        i > 0 && self.header.is_some_and(|h| crate::store::same_header(line, h)) && self.starts.contains(&i)
+    }
+}
+
+/// A JSON document over many lines (an array, pretty-printed objects)
+/// becomes a line per object, as the TUI's reader regroups it, and so
+/// does YAML.
+fn document(opts: &Options, lines: &[&str]) -> Result<Option<Vec<String>>, Fatal> {
     let json = matches!(opts.delimiter.as_deref(), None | Some("json"));
-    let document = if opts.delimiter.as_deref() == Some("yaml") {
+    Ok(if opts.delimiter.as_deref() == Some("yaml") {
         Some(crate::yaml::read_as_asked(lines).ok_or_else(|| Fatal("nless: the input is not a YAML document".into()))?)
     } else if json && crate::input::looks_like_json(lines.iter().copied()) {
         (crate::pyfmt::json_loads(lines[0]).is_err() || crate::yaml::is_list_line(lines[0])).then(|| {
@@ -275,21 +371,27 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
         crate::yaml::read(lines)
     } else {
         None
-    };
-    let raw_lines = if let Some(d) = document {
-        regrouped = d;
-        lines_of = regrouped.iter().map(String::as_str).collect::<Vec<_>>();
-        &lines_of[..]
-    } else {
-        lines
-    };
-    let lines: Vec<&str> = raw_lines.par_iter().map(|l| crate::pyfmt::py_rstrip_chars(l, &['\n', '\r'])).collect();
+    })
+}
+
+/// The rows are not held: a line is cut into its cells where it is tested,
+/// sorted by and written, on every core, so a file takes its own size in
+/// memory and little more.
+fn run_table<'a>(opts: &Options, raw_lines: &[&'a str], mut files: Option<Files<'a>>, w: &mut impl Write) -> Result<(), Fatal> {
+    let lines: Vec<&'a str> = raw_lines.par_iter().map(|l| crate::pyfmt::py_rstrip_chars(l, &['\n', '\r'])).collect();
     let lines = &lines[..];
     // --table: the lines from that table on, numbered as in the input
     let nth = opts.args.table.map_or(1, |n| n as usize);
     let (lines, above) = crate::ingest::nth_table(lines, nth).map_err(|has| {
         Fatal(format!("nless: --table {nth}: the input has {has} table{}", if has == 1 { "" } else { "s" }))
     })?;
+    if let Some(f) = files.as_mut().filter(|_| above > 0) {
+        // (the files before the one that table is in are done with)
+        let first = f.of(above);
+        f.names.drain(..first);
+        f.starts.drain(..first);
+        f.starts.iter_mut().for_each(|s| *s = s.saturating_sub(above));
+    }
     let read = first_read(lines);
     // (the lines of the first table, as the TUI tells its layout)
     let spaces = opts.delimiter.as_deref().is_none_or(|f| crate::ingest::parse_delimiter_input(f).is_ok_and(|d| d.is_space()));
@@ -317,12 +419,20 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
             }
         }
     };
-    if matches!(delim, Delimiter::Raw) {
-        return echo(raw_lines, w);
+    let mut fmt = Format::from_name(&opts.args.output_format);
+    let mut header_line = None;
+    if matches!(delim, Delimiter::Raw) && files.is_none() && matches!(fmt, Format::Csv | Format::Tsv | Format::Raw) {
+        // lines without columns are written as they are
+        if !chooses_rows(opts) && opts.args.columns.is_none() && opts.args.format_timestamp.is_none() {
+            return echo(&raw_lines[above..], w);
+        }
+        fmt = Format::Raw;
     }
-
-    let fmt = Format::from_name(&opts.args.output_format);
-    let (names, rows, start, table) = match &delim {
+    let (names, mut rows, start, table) = match &delim {
+        Delimiter::Raw => {
+            let sp = Splitter::new(Delimiter::Raw);
+            (vec!["log".to_string()], Rows { lines, sp, width: Some(1), ended: None, files: None }, 0, None)
+        }
         Delimiter::Json | Delimiter::Yaml => {
             let sp = Splitter::new(Delimiter::Json);
             // the first object names the columns
@@ -330,7 +440,7 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
                 crate::pyfmt::json_loads(l).ok()?.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>())
             });
             let Some(names) = names else { return Ok(()) };
-            (dedup_names(names), Rows { lines, sp, width: None, ended: None }, 0, None)
+            (dedup_names(names), Rows { lines, sp, width: None, ended: None, files: None }, 0, None)
         }
         Delimiter::Kv => {
             // every key in the lines is a column
@@ -340,7 +450,7 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
             }
             let mut sp = Splitter::new(Delimiter::Kv);
             sp.keys = std::sync::Arc::new(keys.clone());
-            (keys, Rows { lines, sp, width: None, ended: None }, 0, None)
+            (keys, Rows { lines, sp, width: None, ended: None, files: None }, 0, None)
         }
         _ => {
             // A regex names its columns by its groups; every line is data.
@@ -401,19 +511,29 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
                 sp.headless = true;
                 names = (1..=names.len()).map(|i| format!("col{i}")).collect();
                 start -= 1;
+            } else if let Some((idx, _)) = &header_idx {
+                header_line = Some(lines[*idx]);
             }
             // a table read by its header ends at a blank line with something
             // under it that is not laid out as its rows are, or where
             // another table starts
+            // (not in files read as one)
             let end = match (&sp.aligned, &header_idx) {
-                (Some(columns), Some((idx, _))) => crate::ingest::end_of_table(lines, *idx, columns),
+                (Some(columns), Some((idx, _))) if files.is_none() => crate::ingest::end_of_table(lines, *idx, columns),
                 _ => None,
             };
             let width = names.len();
-            (names, Rows { lines, sp, width: Some(width), ended: end.map(|e| e + 1) }, start.min(lines.len()), Some(end))
+            (names, Rows { lines, sp, width: Some(width), ended: end.map(|e| e + 1), files: None }, start.min(lines.len()), Some(end))
         }
     };
-    let plan = Plan::of(opts, &names);
+    if let Some(f) = &mut files {
+        f.header = header_line;
+    }
+    rows.files = files;
+    let mut plan = Plan::of(opts, &names, rows.files.is_some());
+    if let Ok(p) = &mut plan {
+        p.first_line = header_line;
+    }
     let (Tally { mut left_out, first }, written) = pour(&rows, start, &plan, fmt, w);
     if let Some(end) = table {
         let under = end.filter(|&e| matches!(crate::ingest::below(&|k| lines[k], lines.len(), e, true), crate::ingest::Below::Table(..)));
@@ -428,15 +548,24 @@ fn run_lines(opts: &Options, lines: &[&str], w: &mut impl Write) -> Result<(), F
                 nth + 1,
             );
         }
-        if left_out > 0 {
-            eprintln!(
-                "nless: {left_out} line{} left out: not {} column{} like the header (first: line {})",
-                if left_out != 1 { "s" } else { "" },
-                names.len(),
-                if names.len() != 1 { "s" } else { "" },
-                first + above,
-            );
-        }
+    }
+    if left_out > 0 {
+        let line = first + above;
+        let at = match &rows.files {
+            Some(f) => {
+                let k = f.of(first - 1);
+                // (the first of them may have lines above the table)
+                let from = if k == 0 { 0 } else { f.starts[k] + above };
+                format!("{} line {}", f.names[k], line - from)
+            }
+            None => format!("line {line}"),
+        };
+        let why = match &delim {
+            Delimiter::Json | Delimiter::Yaml => "not a JSON object".to_string(),
+            Delimiter::Kv => "no key=value in them".to_string(),
+            _ => format!("not {} column{} like the header", names.len(), if names.len() != 1 { "s" } else { "" }),
+        };
+        eprintln!("nless: {left_out} line{} left out: {why} (first: {at})", if left_out != 1 { "s" } else { "" });
     }
     plan?;
     written.map_err(|_| Fatal("broken pipe".into()))
@@ -453,6 +582,8 @@ struct Rows<'l, 'a> {
     width: Option<usize>,
     /// The line, counted from 1, by which the table has ended.
     ended: Option<usize>,
+    /// `--merge`: each row starts with the name of its file.
+    files: Option<Files<'a>>,
 }
 
 enum Line<'a> {
@@ -465,11 +596,26 @@ enum Line<'a> {
 
 impl<'a> Rows<'_, 'a> {
     fn at(&self, i: usize) -> Line<'a> {
+        let Some(f) = &self.files else { return self.split(i) };
+        if f.repeats_header(i, self.lines[i]) {
+            return Line::Blank;
+        }
+        match self.split(i) {
+            Line::Row(mut c) => {
+                c.insert(0, Cow::Borrowed(f.names[f.of(i)]));
+                Line::Row(c)
+            }
+            l => l,
+        }
+    }
+
+    fn split(&self, i: usize) -> Line<'a> {
         let l = self.lines[i];
         let Some(width) = self.width else {
-            return match (!l.is_empty()).then(|| self.sp.split(l)).flatten() {
+            return match self.sp.split(l) {
+                _ if py_strip(l).is_empty() => Line::Blank,
                 Some(c) => Line::Row(c),
-                None => Line::Blank,
+                None => Line::LeftOut,
             };
         };
         if py_strip(l).is_empty() {
@@ -533,7 +679,7 @@ impl Tally {
 }
 
 /// What the flags ask of the rows.
-struct Plan {
+struct Plan<'n> {
     /// `-f` and `-x`: the column (None: any), the pattern, and whether rows
     /// that match are the ones left out.
     filters: Vec<(Option<usize>, Regex, bool)>,
@@ -546,10 +692,15 @@ struct Plan {
     /// `-c`: the columns written, and their names.
     shown: Vec<usize>,
     headers: Vec<String>,
+    /// The line that names the columns, for lines written as they were read.
+    first_line: Option<&'n str>,
 }
 
-impl Plan {
-    fn of(opts: &Options, names: &[String]) -> Result<Plan, Fatal> {
+impl<'n> Plan<'n> {
+    /// `merged`: the first cell of a row is the name of its file.
+    fn of(opts: &Options, names: &[String], merged: bool) -> Result<Plan<'n>, Fatal> {
+        let first = merged as usize;
+        let names: &[String] = &[&vec![crate::buffer::SOURCE.to_string()][..first], names].concat();
         let col = |name: &str| -> Result<usize, Fatal> {
             match match_column_name(name, names) {
                 Some(m) => Ok(names.iter().position(|n| n == m).unwrap()),
@@ -569,25 +720,24 @@ impl Plan {
         }
         let keys: Vec<usize> = opts.unique_keys.iter().map(|k| col(k)).collect::<Result<_, _>>()?;
         let sort = opts.sort_by.as_ref().map(|(n, d)| col(n).map(|i| (i, *d))).transpose()?;
-        let stamp = opts.args.format_timestamp.as_deref().and_then(|ft| {
-            let (c, target) = ft.split_once(" -> ")?;
-            let (c, target) = (py_strip(c), py_strip(target));
-            let i = names.iter().position(|n| n == c)?;
-            (!target.is_empty()).then(|| (i, target.to_string()))
-        });
+        let stamp = match opts.args.format_timestamp.as_deref().and_then(|ft| ft.split_once(" -> ")) {
+            Some((c, target)) => Some((col(py_strip(c))?, py_strip(target).to_string())),
+            None => None,
+        };
         let shown: Vec<usize> = match &opts.args.columns {
             Some(pat) => {
-                let all: Vec<&str> = names.iter().map(String::as_str).collect();
+                // (the file's name is there whatever is chosen, as in the app)
+                let all: Vec<&str> = names[first..].iter().map(String::as_str).collect();
                 let part = crate::ingest::choose_columns(&all, pat).map_err(|e| Fatal(format!("nless: {e}")))?;
-                let mut shown: Vec<usize> = (0..names.len()).filter(|&i| part[i].is_some()).collect();
+                let mut shown: Vec<usize> = (0..all.len()).filter(|&i| part[i].is_some()).collect();
                 // in the order of the parts, and those of one part as in the input
                 shown.sort_by_key(|&i| part[i]);
-                shown
+                (0..first).chain(shown.into_iter().map(|i| i + first)).collect()
             }
             None => (0..names.len()).collect(),
         };
         let headers = shown.iter().map(|&i| names[i].clone()).collect();
-        Ok(Plan { filters, keys, sort, stamp, shown, headers })
+        Ok(Plan { filters, keys, sort, stamp, shown, headers, first_line: None })
     }
 
     /// Whether the filters keep this row.
@@ -612,7 +762,7 @@ impl Plan {
 
 /// Writes a row as the flags ask.
 struct Pen<'p> {
-    plan: &'p Plan,
+    plan: &'p Plan<'p>,
     hint: Option<DateHint>,
     fmt: Format,
 }
@@ -630,7 +780,22 @@ impl Pen<'_> {
         shown.collect()
     }
 
-    fn row(&self, r: &[Cow<str>], out: &mut String) {
+    /// What comes before the rows.
+    fn head(&self, out: &mut String) {
+        if let (Format::Raw, Some(l)) = (self.fmt, self.plan.first_line) {
+            out.push_str(l);
+            out.push('\n');
+        }
+        output::head(&self.plan.headers, self.fmt, out);
+    }
+
+    /// The row `r`, read from `line`.
+    fn row(&self, line: &str, r: &[Cow<str>], out: &mut String) {
+        if self.fmt == Format::Raw {
+            out.push_str(line);
+            out.push('\n');
+            return;
+        }
         output::row(&self.plan.headers, &self.shown(r), self.fmt, out);
     }
 }
@@ -710,7 +875,7 @@ fn pour(rows: &Rows, start: usize, plan: &Result<Plan, Fatal>, fmt: Format, w: &
     }
     let write = |w: &mut dyn Write| -> io::Result<()> {
         let mut s = String::new();
-        output::head(&plan.headers, fmt, &mut s);
+        pen.head(&mut s);
         w.write_all(s.as_bytes())?;
         for some in order.chunks(window) {
             let pieces: Vec<String> = some
@@ -718,7 +883,7 @@ fn pour(rows: &Rows, start: usize, plan: &Result<Plan, Fatal>, fmt: Format, w: &
                 .map(|c| {
                     let mut s = String::new();
                     for &l in c {
-                        pen.row(&rows.cells(l), &mut s);
+                        pen.row(rows.lines[l], &rows.cells(l), &mut s);
                     }
                     s
                 })
@@ -761,7 +926,7 @@ fn pour_as_read(rows: &Rows, start: usize, plan: &Plan, fmt: Format, window: usi
     });
     let pen = Pen { plan, hint, fmt };
     let mut s = String::new();
-    output::head(&plan.headers, fmt, &mut s);
+    pen.head(&mut s);
     let mut written = w.write_all(s.as_bytes());
     let mut tally = Tally::default();
     let mut a = start;
@@ -778,7 +943,7 @@ fn pour_as_read(rows: &Rows, start: usize, plan: &Plan, fmt: Format, window: usi
                 let (mut s, mut t) = (String::with_capacity(size), Tally::default());
                 for l in span {
                     match rows.at(l) {
-                        Line::Row(r) if plan.keeps(&r) => pen.row(&r, &mut s),
+                        Line::Row(r) if plan.keeps(&r) => pen.row(rows.lines[l], &r, &mut s),
                         Line::LeftOut => t.add(l + 1),
                         _ => {}
                     }

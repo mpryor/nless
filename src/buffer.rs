@@ -1293,16 +1293,25 @@ impl Buffer {
 
     /// `_apply_initial_time_window` (`-w`): the column is taken on trust,
     /// as types are not known before data loads; a bad duration is ignored.
-    pub fn set_initial_window(&mut self, value: &str) {
+    pub fn set_initial_window(&mut self, value: &str) -> Result<(), String> {
         let v = py_strip(value);
         let (column, dur) = match v.rsplit_once(char::is_whitespace) {
-            Some((c, d)) => (Some(py_strip(c).to_string()), d),
+            Some((c, d)) => (Some(py_strip(c)), d),
             None => (None, v),
+        };
+        let names = self.names();
+        let column = match column {
+            Some(c) => match crate::types::match_column_name(c, &names) {
+                Some(m) => Some(m.to_string()),
+                None => return Err(format!("No column named {} for the time window", crate::batch::py_repr(c))),
+            },
+            None => None,
         };
         let rolling = dur.ends_with('+');
         if let Some(seconds) = parse_duration(py_strip(dur.trim_end_matches('+'))) {
             self.window = Some(Window { seconds, column, rolling, ceiling: None });
         }
+        Ok(())
     }
 
     /// `apply_time_window_setting`.  Returns a message for the user.

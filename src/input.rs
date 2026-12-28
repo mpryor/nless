@@ -114,6 +114,8 @@ pub struct Gate {
     /// Inputs that are to be closed (`:disconnect`): their readers stop,
     /// and a pipe's writer is let go with a broken pipe.
     closed: std::sync::Mutex<Vec<usize>>,
+    /// Inputs whose first lines were sent, or that ended without any.
+    spoke: std::sync::Mutex<std::collections::HashSet<usize>>,
     /// Whether there is one (so that a reader does not take the lock for
     /// every read to find that there is none).
     closing: AtomicBool,
@@ -129,10 +131,11 @@ pub struct Ended {
 }
 
 impl Ended {
-    fn tell(self, tx: &Sender<Event>, source: usize) {
+    fn tell(self, tx: &Sender<Event>, source: usize, gate: &Gate) {
         if !self.said || self.error.is_some() {
             let _ = tx.send(Event::Done { source, error: self.error });
         }
+        gate.spoke(source);
     }
 }
 
@@ -148,6 +151,18 @@ impl Gate {
 
     pub fn is_closed(&self, source: usize) -> bool {
         self.closing.load(Ordering::Relaxed) && self.closed.lock().unwrap_or_else(|e| e.into_inner()).contains(&source)
+    }
+
+    fn spoke(&self, source: usize) {
+        self.spoke.lock().unwrap_or_else(|e| e.into_inner()).insert(source);
+    }
+
+    /// Wait for the first lines of `source`, until `until` at the latest
+    /// (a pipe can be silent for as long as it likes).
+    fn wait_for(&self, source: usize, until: Instant) {
+        while !self.spoke.lock().unwrap_or_else(|e| e.into_inner()).contains(&source) && Instant::now() < until {
+            thread::sleep(Duration::from_millis(1));
+        }
     }
 
     fn full(&self) -> bool {
@@ -595,6 +610,7 @@ struct Batcher<'a> {
     keeps_text: bool,
     text: Block,
     sent_text: bool,
+    spoke: bool,
     tx: &'a Sender<Event>,
     gate: &'a Gate,
 }
@@ -614,6 +630,7 @@ impl Batcher<'_> {
             keeps_text: false,
             text: Block::default(),
             sent_text: false,
+            spoke: false,
             tx,
             gate,
         }
@@ -725,6 +742,9 @@ impl Batcher<'_> {
         self.send_text();
         self.on_its_way(&lines);
         let _ = self.tx.send(Event::Lines { source: self.source, lines, at: now() });
+        if !std::mem::replace(&mut self.spoke, true) {
+            self.gate.spoke(self.source);
+        }
     }
 
     fn send_text(&mut self) {
@@ -911,6 +931,7 @@ fn pump_inner(
                 if !caught_up {
                     caught_up = true;
                     let _ = tx.send(Event::Done { source, error: None });
+                    gate.spoke(source);
                 }
                 thread::sleep(Duration::from_secs(1));
                 continue;
@@ -1007,7 +1028,14 @@ pub enum Source {
     Command(String),
 }
 
-pub fn spawn(src: Source, source: usize, told: Option<Told>, tx: Sender<Event>, paused: Arc<Gate>) -> Option<Child> {
+/// How long a merged file waits for the first lines of the one before it.
+const TURN: Duration = Duration::from_secs(2);
+
+/// Read `src` on a thread of its own.  `after` is the input before it, of
+/// those merged into one table: a file starts when that has sent its first
+/// lines, as the first line of all names the columns.
+pub fn spawn(src: Source, source: usize, after: Option<usize>, told: Option<Told>, tx: Sender<Event>, paused: Arc<Gate>) -> Option<Child> {
+    let until = Instant::now() + TURN;
     match src {
         #[cfg(target_os = "wasi")]
         Source::Stdin => {
@@ -1023,12 +1051,15 @@ pub fn spawn(src: Source, source: usize, told: Option<Told>, tx: Sender<Event>, 
                 if paused.is_closed(source) {
                     close_stdin();
                 }
-                end.tell(&tx, source);
+                end.tell(&tx, source, &paused);
             });
             None
         }
         Source::File(path) => {
             background(move || {
+                if let Some(before) = after.filter(|_| !ONE_THREAD) {
+                    paused.wait_for(before, until);
+                }
                 let end = match std::fs::File::open(&path) {
                     // a regular file is followed for appended lines
                     Ok(f) if f.metadata().is_ok_and(|m| m.is_file()) => pump_inner(f, source, told, &tx, !ONE_THREAD, &paused, None),
@@ -1039,7 +1070,7 @@ pub fn spawn(src: Source, source: usize, told: Option<Told>, tx: Sender<Event>, 
                     }
                     Err(e) => Ended { error: Some(format!("{path}: {e}")), said: false },
                 };
-                end.tell(&tx, source);
+                end.tell(&tx, source, &paused);
             });
             None
         }
@@ -1057,7 +1088,7 @@ pub fn spawn(src: Source, source: usize, told: Option<Told>, tx: Sender<Event>, 
                     thread::spawn(move || {
                         // (the pipe is closed when the reader ends)
                         let fd = fd_of(&out);
-                        pump_inner(out, source, told, &tx, false, &paused, fd).tell(&tx, source);
+                        pump_inner(out, source, told, &tx, false, &paused, fd).tell(&tx, source, &paused);
                     });
                     Some(child)
                 }
@@ -1235,7 +1266,7 @@ mod tests {
         assert!(fd.is_some());
         let reader = thread::spawn(move || {
             let end = pump_inner(read, 0, None, &tx, false, &theirs, fd);
-            end.tell(&tx, 0);
+            end.tell(&tx, 0, &Gate::default());
             end_said(tx)
         });
         fn end_said(_: Sender<Event>) {}
@@ -1266,7 +1297,7 @@ mod tests {
         let reader = thread::spawn(move || {
             let end = pump_inner(file, 0, None, &tx, true, &theirs, None);
             let said = end.said;
-            end.tell(&tx, 0);
+            end.tell(&tx, 0, &Gate::default());
             said
         });
         // read to its end, which is said, and followed from there
@@ -1540,7 +1571,7 @@ mod tests {
     #[test]
     fn a_command_is_read_to_its_end() {
         let (tx, rx) = std::sync::mpsc::channel();
-        let child = spawn(Source::Command("echo hello; echo world".into()), 0, None, tx, Arc::default());
+        let child = spawn(Source::Command("echo hello; echo world".into()), 0, None, None, tx, Arc::default());
         let mut lines = vec![];
         for e in rx.iter() {
             match e {

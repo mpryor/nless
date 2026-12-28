@@ -282,6 +282,20 @@ fn first_line_is_a_row<'a>(
 /// What the tab says when its table has no header.
 pub const NO_HEADER: &str = "No header found: the first line is a row, the columns are numbered";
 
+/// How many lines of a file say how it is split, where files are merged.
+pub const TOLD_APART_BY: usize = 15;
+
+/// Whether files to be merged are split in different ways, by their first
+/// lines: they are then read as lines without columns.
+pub fn read_apart<S: AsRef<str>>(files: impl Iterator<Item = impl AsRef<[S]>>) -> bool {
+    let split = files.map(|f| {
+        let f = f.as_ref().iter().take(TOLD_APART_BY).map(AsRef::as_ref);
+        infer_delimiter(&f.filter(|l| !py_strip(l).is_empty()).collect::<Vec<&str>>())
+    });
+    let mut split = split.map(|d| format!("{d:?}"));
+    split.next().is_some_and(|first| split.any(|d| d != first))
+}
+
 /// The splitter that reads data lines once the names are known.
 pub fn data_splitter(mut sp: Splitter, names: usize) -> Splitter {
     if sp.delim.is_space() && sp.column_positions.is_none() {
@@ -411,7 +425,8 @@ pub fn setup(
     let sp = data_splitter(sp, names.len());
     let mut table = Table::with_plan(sp.clone(), names.len(), vec![], data_from);
     table.header = p.header.filter(|_| !p.merged);
-    if p.merged && !sp.headless {
+    // (where every line is data, a file that starts like the first repeats a row)
+    if p.merged && !no_header(&sp) {
         table.repeat_header = Some(header_line);
     }
     p.splitter = Some(sp);
@@ -451,6 +466,9 @@ pub fn apply_cli(buf: &mut Buffer, o: &Options, notes: &mut Notes) {
             resolve(c).map(|c| (c, *desc))
         }
     });
+    let stamp = o.args.format_timestamp.as_deref().and_then(|s| s.split_once(" -> ")).and_then(|(c, f)| {
+        resolve(py_strip(c)).map(|c| (c, py_strip(f).to_string()))
+    });
     for name in &missing {
         notes.errors.push(format!("No column named {} (columns: {})", crate::batch::py_repr(name), shown.join(", ")));
     }
@@ -469,17 +487,14 @@ pub fn apply_cli(buf: &mut Buffer, o: &Options, notes: &mut Notes) {
         }
     }
     if let Some(w) = &o.args.time_window {
-        buf.set_initial_window(w);
+        if let Err(e) = buf.set_initial_window(w) {
+            notes.errors.push(e);
+        }
     }
-    if let Some(spec) = &o.args.format_timestamp {
-        if let Some((c, f)) = spec.split_once(" -> ") {
-            let (c, f) = (py_strip(c), py_strip(f));
-            if !f.is_empty() {
-                if let Some(col) = buf.columns.iter_mut().find(|x| x.name == c && x.display_fmt.is_none()) {
-                    col.display_fmt = Some(f.to_string());
-                    col.invalidate();
-                }
-            }
+    if let Some((c, f)) = stamp {
+        if let Some(col) = buf.columns.iter_mut().find(|x| x.name == c && x.display_fmt.is_none()) {
+            col.display_fmt = Some(f);
+            col.invalidate();
         }
     }
 }
@@ -1155,7 +1170,6 @@ pub fn switch_delimiter(data: &mut Data, p: &mut Parse, buf: &Buffer, value: &st
     let t = &data.tables[buf.table];
     let mut plan = t.plan.clone();
     let follow_from = t.follow_from;
-    let repeat = t.repeat_header.clone();
     let prev_headerless = no_header(&old);
     let mut header = p.header?;
     let above = p.preamble.clone();
@@ -1267,10 +1281,13 @@ pub fn switch_delimiter(data: &mut Data, p: &mut Parse, buf: &Buffer, value: &st
     p.suggestion_shown = false;
     p.mismatch_warned = false;
     p.header = Some(header);
-    let headless = sp.headless;
+    let repeat = (p.merged && !no_header(&sp)).then(|| data.lines.get(header as usize).to_string());
+    if let Some(h) = &repeat {
+        plan.retain(|&i| !data.lines.repeats_header(i as usize, h));
+    }
     let mut table = Table::with_plan(sp, names.len(), plan, follow_from);
     table.header = p.header.filter(|_| !p.merged);
-    table.repeat_header = repeat.filter(|_| !headless);
+    table.repeat_header = repeat;
     data.tables.push(table);
     let mut nb = Buffer::new(data.tables.len() - 1, make_columns(&names));
     nb.add_metadata_columns(p.merged);

@@ -5,12 +5,22 @@
 ### Change
 
 - `-c` writes the columns in the order you name them with `--no-tui` too, as the app shows them: `-c 'status|path'` is status first. Before, they kept the order of the file, so **check scripts that read the columns by position**. A group is one part, and keeps the order of the file: `-c '^(status|path)$'`
+- what `--no-tui` does not do is an error, where it was ignored without a word: `--time-window`, `--session`, several files without `--merge`, and `-c` or `-F` with `-o raw`. **A script that passes one of these now stops with 1**
+- a theme or keymap that does not exist, a `--time-window` that is not a duration, and a `-F` column that does not exist with `--no-tui` are errors too. In the app, an unknown column for `-F` or `-w` is a message
 
 ### Fix
 
 - `-c` with a group, such as `^(path|status)$`, showed no columns in the app
 - a column's name works in `-c`, `C` and `:cols` as it is, also where it has a meaning as a regex, such as `count(*)` or `PORT(S)`
 - a selection that is not a valid regex, or that matches no column, is an error: `--no-tui` exits with 1, and the app leaves the columns as they were. Before, `--no-tui` wrote blank lines, and `C` showed the hidden columns as well
+- `--merge` works with `--no-tui`: the files are one table with a `_source` column, as in the app. Before, the files were ignored and standard input was read
+- `-f`, `-x`, `-u` and `-s` work with `--no-tui` on lines that are not split into columns, and with `-o raw`, which writes the lines they choose as they were read. Before, every line was written
+- `--no-tui` says on stderr how many lines it left out of JSON, `key=value` and regex input too
+- `--merge` takes the columns from the first file named. Before, it was the file that was read first, and a row could be taken for the header
+- `--merge` drops the header of a later file also where its columns are of another width, as in `kubectl get pods` of two clusters, and keeps the first line of a later JSON file that equals that of the first
+- `docker ps -a` keeps its header and all its rows when a container has no ports
+- syslog and other known log formats are recognised when all the lines have the same number of words. Before, they were split on spaces, and lines of another length were left out
+- `~` shows every line that was not parsed. It missed the first, and said that all lines were shown when that was the only one
 
 ## 2.3.0 (2026-12-28)
 

@@ -97,6 +97,11 @@ fn widen<T>(v: &mut Vec<T>, units: usize) {
 }
 
 impl Lines {
+    /// Whether line `i` is the first of another source, and `header` again.
+    pub fn repeats_header(&self, i: usize, header: &str) -> bool {
+        i > 0 && self.source[i] != self.source[i - 1] && same_header(self.get(i), header)
+    }
+
     pub fn len(&self) -> usize {
         self.starts.len()
     }
@@ -474,6 +479,12 @@ struct Chunk {
     rejected: Vec<(u32, Option<usize>)>,
 }
 
+/// Whether a line is this header: the same words, also where the columns are
+/// of another width (`kubectl get pods` of two clusters).
+pub fn same_header(line: &str, header: &str) -> bool {
+    line.split_whitespace().eq(header.split_whitespace())
+}
+
 impl Table {
     /// A table of every line from `first_line` on, following new ones.
     pub fn new(splitter: Splitter, width: usize, first_line: usize) -> Self {
@@ -635,10 +646,8 @@ impl Table {
         match &self.repeat_header {
             None => self.plan.extend(from as u32..lines.len() as u32),
             Some(h) => {
-                let h = crate::pyfmt::py_strip(h);
                 for i in from..lines.len() {
-                    let new_source = i > 0 && lines.source[i] != lines.source[i - 1];
-                    if new_source && crate::pyfmt::py_strip(lines.get(i)) == h {
+                    if lines.repeats_header(i, h) {
                         continue;
                     }
                     self.plan.push(i as u32);

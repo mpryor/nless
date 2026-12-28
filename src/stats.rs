@@ -248,7 +248,7 @@ fn strip_non_data(
             let at = seg
                 .iter()
                 .take(HEADER_SEARCH_LINES)
-                .position(|&l| py_strip(d.lines.get(l as usize)) == header);
+                .position(|&l| crate::store::same_header(d.lines.get(l as usize), &header));
             match at {
                 Some(a) => {
                     seg.remove(a);

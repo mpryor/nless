@@ -124,8 +124,14 @@ pub struct Options {
 /// Check and convert the flags; Err is (message, to stderr, exit code).
 pub fn validate(args: Args) -> Result<Options, (String, bool, i32)> {
     if let Some(f) = &args.format_timestamp {
-        if !f.contains(" -> ") {
+        if f.split_once(" -> ").is_none_or(|(_, to)| crate::pyfmt::py_strip(to).is_empty()) {
             return Err((format!("Invalid --format-timestamp format: {f}. Expected format is 'colname -> format' (e.g. 'timestamp -> relative')"), false, 1));
+        }
+    }
+    if let Some(w) = &args.time_window {
+        let last = crate::pyfmt::py_strip(w).rsplit(char::is_whitespace).next().unwrap_or_default();
+        if crate::buffer::parse_duration(last.trim_end_matches('+')).is_none() {
+            return Err((format!("nless: --time-window: {} is not a duration (e.g. 5m, 1h30m+, 'started 2h')", crate::batch::py_repr(last)), true, 1));
         }
     }
     let sort_by = match &args.sort_by {
