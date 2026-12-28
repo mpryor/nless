@@ -56,6 +56,8 @@ pub struct Config {
     pub last_seen_version: String,
     pub theme: String,
     pub keymap: String,
+    /// The newest version there is, from crates.io. The key keeps the name it
+    /// had when PyPI was asked, as older versions read the same file.
     pub latest_pypi_version: String,
     pub last_update_check: f64,
     pub status_format: String,
@@ -550,10 +552,10 @@ pub fn release_notes(version: &str) -> Option<String> {
     (!t.is_empty()).then_some(t)
 }
 
-/// `fetch_latest_pypi_version`: None on any error.
-pub fn fetch_latest_pypi_version() -> Option<String> {
+/// The newest version on crates.io: None on any error.
+pub fn fetch_latest_version() -> Option<String> {
     let out = std::process::Command::new("curl")
-        .args(["-fsS", "--max-time", "5", "https://pypi.org/pypi/nothing-less/json"])
+        .args(["-fsS", "--max-time", "5", "https://index.crates.io/nl/es/nless"])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .output()
@@ -561,8 +563,50 @@ pub fn fetch_latest_pypi_version() -> Option<String> {
     if !out.status.success() {
         return None;
     }
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
-    v["info"]["version"].as_str().map(str::to_string)
+    newest_in_index(std::str::from_utf8(&out.stdout).ok()?)
+}
+
+/// The newest release in a crates.io index file, which has a JSON object per
+/// line for each version published; yanked ones and pre-releases do not count.
+fn newest_in_index(index: &str) -> Option<String> {
+    let mut newest: Option<String> = None;
+    for line in index.lines() {
+        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+        let Some(vers) = v["vers"].as_str() else { continue };
+        if v["yanked"] != Value::Bool(true) && newer_version(vers, newest.as_deref().unwrap_or("0")) {
+            newest = Some(vers.to_string());
+        }
+    }
+    newest
+}
+
+/// Whether the program at `exe` was installed by pip or pipx: the package's
+/// metadata is then in the `lib` beside its `bin`.
+fn installed_from_pypi(exe: &Path) -> bool {
+    let Some(prefix) = exe.parent().and_then(Path::parent) else { return false };
+    let names = |dir: &Path| -> Vec<PathBuf> {
+        std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+    };
+    let named = |p: &Path, start: &str| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(start));
+    names(&prefix.join("lib"))
+        .iter()
+        .filter(|p| named(p, "python"))
+        .flat_map(|p| [p.join("site-packages"), p.join("dist-packages")])
+        .any(|p| names(&p).iter().any(|e| named(e, "nothing_less-")))
+}
+
+/// What the toast says when `latest` is newer than this version.
+pub fn update_notice(latest: &str) -> String {
+    let exe = std::env::current_exe().and_then(|p| p.canonicalize());
+    notice_for(latest, exe.is_ok_and(|p| installed_from_pypi(&p)))
+}
+
+fn notice_for(latest: &str, pypi: bool) -> String {
+    if pypi {
+        format!("nless v{latest} available — the PyPI package is temporary, please move to brew install nless or cargo install nless")
+    } else {
+        format!("nless v{latest} available")
+    }
 }
 
 /// `Version(a) > Version(b)` where `a` is a plain dotted release, and `b` is
@@ -585,6 +629,30 @@ pub fn newer_version(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod release_tests {
     use super::*;
+
+    #[test]
+    fn newest_version_in_the_index() {
+        let line = |v: &str, yanked: bool| format!("{{\"name\":\"nless\",\"vers\":\"{v}\",\"yanked\":{yanked}}}\n");
+        let index = [line("2.9.0", false), line("2.10.0", false), line("2.9.1", false), line("2.11.0", true), line("3.0.0-rc.1", false)].concat();
+        assert_eq!(newest_in_index(&index).as_deref(), Some("2.10.0"));
+        assert_eq!(newest_in_index("<html>not the index</html>"), None);
+        assert_eq!(newest_in_index(""), None);
+    }
+
+    #[test]
+    fn pypi_installs_are_told_to_move() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("bin/nless");
+        assert!(!installed_from_pypi(&exe));
+        let site = dir.path().join("lib/python3.12/site-packages");
+        std::fs::create_dir_all(site.join("other-1.0.dist-info")).unwrap();
+        assert!(!installed_from_pypi(&exe));
+        std::fs::create_dir(site.join("nothing_less-2.2.0.dist-info")).unwrap();
+        assert!(installed_from_pypi(&exe));
+
+        assert_eq!(notice_for("9.9.9", false), "nless v9.9.9 available");
+        assert!(notice_for("9.9.9", true).contains("brew install nless"));
+    }
 
     #[test]
     fn notes_and_versions() {

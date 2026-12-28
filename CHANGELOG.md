@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.1 (2026-12-28)
+
+### Fix
+
+- the notice of a new version no longer tells everyone to run `pip install --upgrade nothing-less`, which was wrong for Homebrew and cargo installs. If you installed with pipx or pip, it asks you to move to Homebrew or cargo, as the PyPI package is supported temporarily
+- new versions are looked up on crates.io, not PyPI
+
 ## 2.2.0 (2026-12-22)
 
 ### Feat
