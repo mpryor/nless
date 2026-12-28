@@ -451,10 +451,12 @@ Views are sorted by most recently updated first.
 
 ## Update Notifications
 
-nless checks for new versions on PyPI in the background when the app starts. If a newer version is available, a non-blocking toast notification appears with upgrade instructions.
+nless checks for new versions on crates.io in the background when the app starts. If a newer version is available, a non-blocking toast notification names it. Upgrade the way you installed nless: `brew upgrade nless`, or `cargo install nless` again.
+
+If you installed the `nothing-less` package from PyPI, with pipx or pip, the notification asks you to move to Homebrew or cargo, as that package is supported temporarily. Remove it first (`pipx uninstall nothing-less`), so that the old `nless` is not the one your shell finds.
 
 - **Frequency:** At most once every 24 hours
-- **Cache:** The latest version and check timestamp are stored in `~/.config/nless/history.json`
+- **Cache:** The latest version and check timestamp are stored in `~/.config/nless/config.json`
 - **Silent on error:** Network failures or timeouts are silently ignored
 - **No opt-out config:** The check runs automatically and cannot be disabled
 

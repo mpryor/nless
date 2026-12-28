@@ -1009,7 +1009,7 @@ impl App {
                     self.config.last_update_check = input::now();
                     let _ = self.config.save();
                     if crate::config::newer_version(&latest, VERSION) {
-                        self.notify_for(format!("nless v{latest} available — pip install --upgrade nothing-less"), Severity::Info, 8.0);
+                        self.notify_for(crate::config::update_notice(&latest), Severity::Info, 8.0);
                     }
                 }
                 Event::Wrote { text, error } => {
@@ -1465,20 +1465,20 @@ impl App {
         }
     }
 
-    /// `_check_for_update`: a toast when PyPI has a newer version.  The
+    /// `_check_for_update`: a toast when crates.io has a newer version.  The
     /// answer is cached for a day; the fetch runs off the UI thread.
     pub fn check_for_update(&mut self) {
         let fresh = input::now() - self.config.last_update_check < 86400.0;
         if fresh && !self.config.latest_pypi_version.is_empty() {
             let latest = self.config.latest_pypi_version.clone();
             if crate::config::newer_version(&latest, VERSION) {
-                self.notify_for(format!("nless v{latest} available — pip install --upgrade nothing-less"), Severity::Info, 8.0);
+                self.notify_for(crate::config::update_notice(&latest), Severity::Info, 8.0);
             }
             return;
         }
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            if let Some(latest) = crate::config::fetch_latest_pypi_version() {
+            if let Some(latest) = crate::config::fetch_latest_version() {
                 let _ = tx.send(Event::UpdateCheck { latest });
             }
         });
