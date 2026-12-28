@@ -15,10 +15,10 @@ const count = (n) => n.toLocaleString('en');
 export const IDEAS = [
   ['cat users.csv | nless', `${count(ROWS)} people`],
   [`kubectl logs -f ${POD} | nless`, `${count(RATE)} lines a second`],
-  ['kubectl get pods -A | nless', 'a cluster, partly broken'],
+  ['kubectl get pods | nless --listen', 'ask an agent about it'],
   ['nless access.log', `${count(ROWS)} web requests`],
-  ['ps aux | nless', 'what the machine is running'],
-  ['netstat -tanp | nless', 'and who is connected to it'],
+  ['ps aux | nless', 'what the machine runs'],
+  ['netstat -tanp | nless', 'who is connected to it'],
 ];
 export const HELP = `nless      nless FILE, or COMMAND | nless. Press ? inside for its keys
 files      ls -alh, cat, head, tail, grep, sort, uniq -c, cut, wc, jq, du
@@ -27,12 +27,14 @@ cluster    kubectl get, describe, logs, top, scale, delete, rollout, set image
            Try kubectl get pods -w | nless, then see what is wrong with checkout
            A row for each pod: kubectl get pods -o json | nless
            Every value of one: kubectl get pod postgres-0 -o yaml | nless
+agent      Add --listen to nless, and an agent can work in it. The one here is scripted,
+           what it asks of nless is not
 
 Tab completes, the up arrow brings back a command, Ctrl+C stops one.`;
 const TOOLS = ['cat', 'cut', 'du', 'grep', 'head', 'jq', 'kubectl', 'ls', 'sort', 'tail', 'uniq', 'wc'];
 export const COMMANDS = [...TOOLS, ...Object.keys(SYSTEM), 'clear', 'help', 'nless'].sort();
 // Commands people will try, and why they are not here
-const ABSENT = { cd: 'every file is already here. "ls" lists them, and "ls logs" the logs', less: 'that is what nless is for', more: 'that is what nless is for', top: 'not here, but "ps aux --sort=-%cpu" is, and "kubectl top pods"', htop: 'not here, but "ps aux --sort=-%cpu" is', vim: 'there is no editor here', vi: 'there is no editor here', nano: 'there is no editor here', awk: 'not here. "cut" and "jq" are, or let nless make the columns', sed: 'not here', watch: 'not here, but "kubectl get pods -w | nless" is', exit: 'this one stays open', rm: 'the files of this page stay', curl: 'nothing here reaches a network', ssh: 'nothing here reaches a network', helm: 'not here, but kubectl is' };
+const ABSENT = { cd: 'every file is already here. "ls" lists them, and "ls logs" the logs', less: 'that is what nless is for', more: 'that is what nless is for', top: 'not here, but "ps aux --sort=-%cpu" is, and "kubectl top pods"', htop: 'not here, but "ps aux --sort=-%cpu" is', vim: 'there is no editor here', vi: 'there is no editor here', nano: 'there is no editor here', awk: 'not here. "cut" and "jq" are, or let nless make the columns', sed: 'not here', watch: 'not here, but "kubectl get pods -w | nless" is', exit: 'this one stays open', rm: 'the files of this page stay', curl: 'nothing here reaches a network', ssh: 'nothing here reaches a network', helm: 'not here, but kubectl is', claude: 'not here. For a scripted agent: kubectl get pods | nless --listen' };
 
 // A theme file like any other of nless, in the colours of this page
 const THEME = {

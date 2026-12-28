@@ -4,16 +4,15 @@ if (navigator.clipboard) {
   document.querySelectorAll('[data-copy]').forEach((button) => {
     button.hidden = false;
     button.addEventListener('click', async () => {
-      const text = document.getElementById(button.dataset.copy).textContent;
-      try {
-        await navigator.clipboard.writeText(text);
-        button.textContent = 'Copied';
-        status.textContent = `Copied: ${text}`;
-      } catch {
-        button.textContent = 'Failed';
-        status.textContent = 'Could not copy. Select the command instead.';
-      }
-      setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+      const code = document.getElementById(button.dataset.copy);
+      const text = code.textContent;
+      let copied = true;
+      try { await navigator.clipboard.writeText(text); } catch { copied = false; getSelection().selectAllChildren(code); }
+      button.dataset.state = copied ? 'done' : 'failed';
+      button.querySelector('[data-said]').textContent = copied ? 'Copied' : 'Press Ctrl+C';
+      status.textContent = copied ? `Copied: ${text}` : 'Could not copy. The command is selected instead.';
+      clearTimeout(button.timer);
+      button.timer = setTimeout(() => { delete button.dataset.state; button.querySelector('[data-said]').textContent = ''; }, 1800);
     });
   });
 }

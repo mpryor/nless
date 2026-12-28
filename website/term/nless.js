@@ -70,6 +70,13 @@ export async function run({ args, files, cols, rows, stdin, stdinName, ttyOut = 
     },
     mouse: (what, col, row, mods = 0) => x.mouse(what, col, row, mods),
     paste: (text) => send(text, x.paste),
+    /** What an agent asks over the socket of --listen; an error is thrown. */
+    agent(method, params = {}) {
+      const at = send(JSON.stringify({ id: 1, agent: 'agent', method, params }), x.agent);
+      const { result, error } = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, at, x.frame_len()).slice()));
+      if (error) throw new Error(error.message);
+      return result;
+    },
     resize: (c, r) => x.resize(c, r),
     typing: () => x.typing() === 1,
   };

@@ -33,6 +33,7 @@ theme:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Supported Formats: formats.md
   - Tutorials: tutorials.md
   - Keybindings: keybindings.md
   - Configuration: configuration.md

@@ -1,5 +1,6 @@
 // The terminal in the page: plays a short demo in the real nless, then is a shell.
 import { Files } from './wasi.js';
+import { questions } from './agent.js';
 import { load, run } from './nless.js';
 import { HELP, IDEAS, RATE, ROWS, command, complete, fill, isStream, needsLarge, parse, prepare } from './shell.js';
 
@@ -17,7 +18,12 @@ const DEMO = [
   { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Open a file the same way' },
   { hold: 2000, say: `${ROWS.toLocaleString('en')} requests, and the format was recognized` },
   { keys: ':filter status ^5', say: 'Keep only the server errors' },
-  { key: 'Enter', hold: 3400, say: 'The errors open in a tab of their own' },
+  { key: 'Enter', hold: 3000, say: 'The errors open in a tab of their own' },
+  { quit: true },
+  { type: 'kubectl get pods | nless --listen', say: 'Let an AI agent work beside you' },
+  { hold: 1500, say: 'It sees the table that you see' },
+  { ask: 0, hold: 3600, say: 'Its answer is a view, in a tab you can check' },
+  { ask: 1, hold: 4000, say: 'And it can point at the row it means' },
 ];
 // Colours nless takes from no theme: its background, its active tab, and its notices
 const PALETTE = { '#121212': '', '#0178d4': 'var(--color-accent)', '#343f49': 'var(--color-ground-3)' };
@@ -41,7 +47,16 @@ export function terminal(root) {
   for (const [k, v] of Object.entries({ 'aria-label': 'Terminal. Type a command, for example: cat users.csv | nless', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', rows: 1 })) input.setAttribute(k, v);
   screen.append(log, tui, input);
 
-  let app, playing = false, stream, line = '', at = 0, turn = 0;
+  // ---- the agent of --listen, in a pane of its own
+  const pane = el('aside', 'agent'), talk = el('div', 'agent__log'), asks = el('div', 'agent__asks');
+  pane.hidden = true;
+  pane.setAttribute('aria-label', 'An agent');
+  talk.setAttribute('role', 'log');
+  const NOTE = 'Scripted questions, real requests to nless';
+  pane.append(talk, asks, el('p', 'agent__note', NOTE));
+  foot.before(pane);
+
+  let app, asking = false, playing = false, stream, line = '', at = 0, turn = 0;
   const history = [];
   let back = 0, kept = '';
 
@@ -114,7 +129,7 @@ export function terminal(root) {
     if (r.quit) close(r.err);
   };
   const close = (err) => {
-    app = undefined; tui.hidden = true; log.hidden = false; drawn = []; tui.textContent = '';
+    app = undefined; asking = false; pane.hidden = true; tui.hidden = true; log.hidden = false; drawn = []; tui.textContent = '';
     print(err, 'sh__err'); show(); chrome();
   };
   let last = 0;
@@ -127,6 +142,50 @@ export function terminal(root) {
     measure();
     if (app) { app.resize(...size); drawn = []; step(); } else down();
   }).observe(screen);
+
+  const tell = (text, cls) => { const e = el('div', cls, text); talk.append(e); talk.scrollTop = talk.scrollHeight; return e; };
+  /** Open the pane. The questions wait for the columns, which wait for the first lines. */
+  async function meet() {
+    const mine = app;
+    talk.textContent = ''; asks.textContent = ''; tell(NOTE, 'agent__first'); pane.hidden = false;
+    measure(); app.resize(...size); drawn = []; step();
+    let list;
+    for (let i = 0; i < 100 && app === mine && !list; i++) {
+      await wait(60);
+      try { list = questions(mine.agent('get_view', { group: 0, tab: 0, accounting: false }).columns.map((c) => c.name)); } catch { /* still loading */ }
+    }
+    if (app !== mine || !list) return;
+    asks.replaceChildren(...list.map((q) => {
+      const b = el('button', '', q[0]);
+      b.type = 'button';
+      b.addEventListener('click', (e) => { if (playing) return; if (e.pointerType !== 'touch') input.focus({ preventScroll: true }); question(q); });
+      return b;
+    }));
+    mine.questions = list;
+    // on a phone the terminal has grown past the end of the screen
+    if (!playing && narrow()) root.scrollIntoView({ block: 'end', behavior: still() ? 'auto' : 'smooth' });
+  }
+  async function question([text, answer], slowly) {
+    if (asking || !app) return;
+    const mine = app, on = () => { if (app !== mine) throw new Error('gone'); };
+    asking = true; pane.dataset.busy = '';
+    try {
+      const line = tell('', 'agent__q');
+      if (slowly) for (const c of text) { line.textContent += c; await wait(32); on(); } else line.textContent = text;
+      const said = await answer(async (method, params) => {
+        const what = params?.spec?.name;
+        tell(`${method}${what ? ` "${what}"` : ''}`, 'agent__call');
+        // painted before nless is asked, as a recount of a million lines takes seconds
+        await wait(slowly ? 600 : 250); on();
+        const r = mine.agent(method, params);
+        step(); on();
+        return r;
+      });
+      await wait(slowly ? 500 : 150); on();
+      tell(said);
+    } catch (e) { if (app === mine) tell(e.message, 'agent__err'); }
+    if (app === mine) { asking = false; delete pane.dataset.busy; }
+  }
 
   // ---- running a line
   const NL = 10;
@@ -158,6 +217,8 @@ export function terminal(root) {
       if (r.code !== undefined) { print(r.err, 'sh__err'); if (r.code) return; out = r.out; continue; }
       app = r; log.hidden = true; tui.hidden = false; drawn = [];
       step(); chrome(); requestAnimationFrame(loop);
+      const own = args.indexOf('--');
+      if ((own < 0 ? args : args.slice(0, own)).includes('--listen')) meet();
       return;
     }
     if (isStream(out)) {
@@ -262,12 +323,19 @@ export function terminal(root) {
   tui.addEventListener('pointerdown', (e) => {
     if (playing || !app || e.button) return;
     e.preventDefault();
-    if (e.pointerType === 'touch') { touch = { y: e.clientY, moved: false }; tui.setPointerCapture(e.pointerId); return; }
+    if (e.pointerType === 'touch') { touch = { x: e.clientX, y: e.clientY, moved: false }; tui.setPointerCapture(e.pointerId); return; }
     input.focus({ preventScroll: true }); tui.setPointerCapture(e.pointerId); app.mouse(0, ...where(e)); step();
   });
+  // A swipe to the side goes from column to column, as a phone has no arrow keys
+  const across = (e) => {
+    const n = Math.trunc((touch.x - e.clientX) / 48);
+    if (!n || app.typing()) return;
+    touch.moved = touch.side = true; touch.x -= n * 48;
+    for (let i = 0; i < Math.abs(n); i++) press(n > 0 ? 'l' : 'h');
+  };
   tui.addEventListener('pointermove', (e) => {
     if (playing || !app) return;
-    if (touch) { const n = Math.trunc((touch.y - e.clientY) / cell[1]); if (n) { touch.moved = true; touch.y -= n * cell[1]; for (let i = 0; i < Math.abs(n); i++) app.mouse(n > 0 ? 5 : 4, ...where(e)); step(); } return; }
+    if (touch) { if (touch.side || !touch.moved) across(e); if (touch.side) return; const n = Math.trunc((touch.y - e.clientY) / cell[1]); if (n) { touch.moved = true; touch.y -= n * cell[1]; for (let i = 0; i < Math.abs(n); i++) app.mouse(n > 0 ? 5 : 4, ...where(e)); step(); } return; }
     app.mouse(e.buttons & 1 ? 2 : 3, ...where(e));
   });
   tui.addEventListener('pointerup', (e) => {
@@ -294,12 +362,12 @@ export function terminal(root) {
     return b;
   };
   function chrome() {
-    if (playing) { acts.replaceChildren(act('Skip to the shell', skip)); return; }
+    if (playing) { acts.replaceChildren(act(narrow() ? 'Skip' : 'Skip to the shell', skip)); return; }
     root.dataset.state = app ? 'nless' : 'shell';
     if (app) {
       say.textContent = '';
       acts.replaceChildren(...HINTS.map(([k, what]) => act(what, (e) => { if (!app) return; press(k); if (e.pointerType !== 'touch' || app?.typing()) input.focus({ preventScroll: true }); }, k)));
-    } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = 'The real nless binary runs here as Wasm'; acts.replaceChildren(act('Replay the demo', play)); }
+    } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = 'The real nless binary runs here as Wasm'; acts.replaceChildren(act(narrow() ? 'Replay' : 'Replay the demo', play)); }
   }
 
   // ---- the demo: the same program, with someone else at the keys
@@ -374,6 +442,7 @@ export function terminal(root) {
         }
         if (s.keys) for (const c of s.keys) { app.key(c); step(); await wait(75); if (!on()) return; }
         if (s.key) { app.key(s.key); step(); }
+        if (s.ask !== undefined && app.questions) { await question(app.questions[s.ask], true); if (!on()) return; }
         if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(260); if (!on()) return; }
         if (s.hold) await wait(s.hold);
       }
