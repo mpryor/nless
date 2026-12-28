@@ -238,6 +238,33 @@ You now have flat columns for `user.name` and `meta.ip` alongside the original n
 1. Press `c` and select `user.name`, then press `f`, type `bob`, press ++enter++ — filtered to Bob's events
 2. Press `q` to return, then press `c` to select `event` and press `U` to see event counts per type
 
+### YAML
+
+YAML is read as rows too. One document is a row for each value, with its full path:
+
+```bash
+kubectl get pod postgres-0 -o yaml | nless
+```
+
+```
+path                               value
+apiVersion                         v1
+kind                               Pod
+metadata.name                      postgres-0
+metadata.labels.app                postgres
+spec.containers[0].image           postgres:17.2
+```
+
+Press `/` and type `image` to find a setting, or filter `path` with `f`. A key that holds a dot, a space or a bracket is quoted: `metadata.labels["app.kubernetes.io/name"]`.
+
+Several documents in one input, as `helm template` prints, are a row each, with the top-level keys as columns. So are the entries of a YAML list. The columns are the keys of the first one.
+
+Comments are not shown. For the text as it was written, press `D` and choose `raw`, or start with `--raw`; `D` → `yaml` goes back to the rows.
+
+YAML with an error in it is not read as YAML: its lines are split like any other text. So are flat `key: value` lines, which many logs and commands print; `-d yaml`, or `D` → `yaml`, reads those as YAML.
+
+YAML makes no sense until all of it is there, so on a pipe that stays open nless waits for one second without new lines before it shows the rows.
+
 ---
 
 ## 5. Parsing Logs with Regex Capture Groups
@@ -436,6 +463,22 @@ nless auto-detects the double-space-aligned format. If it doesn't, press `D` and
 - Press `c` and select `STATUS`, then press `U` to see a count of pods in each status
 - Press `c` and select `RESTARTS`, then press `s` to find pods with the most restarts
 - Press `c` and select `STATUS`, then press `e` and type `Running` to see non-running pods
+
+### A row for each object
+
+With `-o json` or `-o yaml`, `kubectl` prints one list that holds every object. nless opens it as a row for each of them:
+
+```bash
+kubectl get pods -o json | nless
+```
+
+The columns are `apiVersion`, `kind`, `metadata`, `spec` and `status`. Press `J` on one to add a field in it, such as `spec.nodeName`, as a column of its own. `--no-tui` gives the same rows:
+
+```bash
+kubectl get pods -o yaml | nless --no-tui -o json
+```
+
+For a single object, `-o yaml` gives a row for each of its values: see [YAML](#yaml).
 
 ### Several tables in one output
 

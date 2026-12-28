@@ -339,6 +339,9 @@ impl App {
     fn droppable(&self, si: usize) -> Option<(usize, usize)> {
         let st = &self.streams[si];
         let (mut lo, mut most) = (0, st.data.lines.len());
+        if let Some(w) = self.streams.iter().filter_map(|s| s.written.as_ref()).find(|w| w.stream == si) {
+            lo = lo.max(w.parse.head());
+        }
         for t in self.groups.iter().flat_map(|g| &g.tabs) {
             if let Some(o) = t.origin.as_ref().filter(|o| o.stream == si) {
                 lo = lo.max(o.head());
@@ -388,6 +391,9 @@ impl App {
         for st in streams.iter_mut() {
             if let Some(f) = st.joined.as_mut().filter(|f| f.reads().0 == si) {
                 f.lines_dropped(lo, hi);
+            }
+            if let Some(w) = st.written.as_mut().filter(|w| w.stream == si) {
+                w.parse.lines_dropped(lo, hi);
             }
         }
         let st = &mut streams[si];
@@ -814,6 +820,8 @@ impl App {
             out.push(s);
             next = self.streams[s].input;
         }
+        let texts: Vec<usize> = out.iter().filter_map(|&s| self.streams[s].written.as_ref().map(|w| w.stream)).collect();
+        out.extend(texts.into_iter().filter(|s| !out.contains(s)).collect::<Vec<_>>());
         out
     }
 

@@ -115,6 +115,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -992,7 +998,7 @@ dependencies = [
 
 [[package]]
 name = "nless"
-version = "2.2.1"
+version = "2.3.0"
 dependencies = [
  "ahash",
  "anyhow",
@@ -1014,6 +1020,7 @@ dependencies = [
  "regex",
  "regex-syntax",
  "rusqlite",
+ "saphyr-parser",
  "serde",
  "serde_json",
  "sha2",
@@ -1589,6 +1596,16 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
+name = "saphyr-parser"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27fbff2b37a9ac0b496eff9046f702203a77d64c5364f7ada7191ed0d02d9b07"
+dependencies = [
+ "arraydeque",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "scopeguard"

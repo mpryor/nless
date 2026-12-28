@@ -174,7 +174,7 @@ fn line_ends() {
                 });
                 let f = std::fs::File::open(&path).unwrap();
                 let t = Instant::now();
-                assert!(crate::input::pump(f, 0, Some(false), &tx).is_none());
+                assert!(crate::input::pump(f, 0, Some(crate::input::Told::Other), &tx).is_none());
                 let took = t.elapsed();
                 drop(tx);
                 assert_eq!(drain.join().unwrap(), ROWS + 1);

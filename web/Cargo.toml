@@ -2,7 +2,7 @@
 # WebAssembly.  Build it with scripts/build-web.sh.
 [package]
 name = "nless-web"
-version = "2.2.1"
+version = "2.3.0"
 edition = "2024"
 publish = false
 
@@ -32,6 +32,7 @@ sha2 = "0.10"
 num-bigint = "0.5.1"
 num-integer = "0.1.47"
 num-traits = "0.2.19"
+saphyr-parser = "0.5.0"
 
 [profile.release]
 opt-level = "s"

@@ -1159,6 +1159,9 @@ fn delimiter_split(app: &App, v: &str) -> Result<Split, String> {
     let col = cursor_name(app).ok_or(NO_COLUMN)?;
     let cell = app.cell_at_cursor().unwrap_or_default();
     let mut literal: Vec<String> = vec![];
+    if v == "yaml" {
+        return Err("A column cannot be split as YAML".into());
+    }
     let cols: Vec<(String, Derive)> = if v == "json" {
         let values = split_values(app);
         let values: Vec<&str> = values.iter().map(|s| s.as_str()).collect();
@@ -1234,7 +1237,7 @@ pub fn apply_column_delimiter(app: &mut App, v: &str) {
 
 /// A regex that has capture groups, or None for a plain delimiter.
 fn regex_with_groups(v: &str) -> Option<Result<fancy_regex::Regex, String>> {
-    if matches!(v, "raw" | "json" | "\\t" | "\t" | "space" | "space+" | "kv") {
+    if matches!(v, "raw" | "json" | "yaml" | "\\t" | "\t" | "space" | "space+" | "kv") {
         return None;
     }
     match fancy_regex::Regex::new(&crate::delimiter::to_rust_regex(v)) {
@@ -1253,7 +1256,7 @@ fn regex_with_groups(v: &str) -> Option<Result<fancy_regex::Regex, String>> {
 // -------------------------------------------------------------- delimiter
 
 pub fn switch_delimiter(app: &mut App, value: &str) {
-    if !matches!(value, "raw" | "json" | "kv" | "\\t" | "\t" | "space" | "space+") {
+    if !matches!(value, "raw" | "json" | "yaml" | "kv" | "\\t" | "\t" | "space" | "space+") {
         match fancy_regex::Regex::new(&crate::delimiter::to_rust_regex(value)) {
             Err(e) => {
                 app.notify(format!("Invalid regex: {e}"), Severity::Error);
@@ -1287,17 +1290,10 @@ pub fn switch_delimiter(app: &mut App, value: &str) {
 pub fn do_switch(app: &mut App, value: &str) {
     let mut notes = ingest::Notes::default();
     let (gi, ti) = (app.cur_group, app.group().cur);
-    crate::joined::prepare(app, gi, ti, value);
-    let App { groups, streams, cur_group, .. } = app;
-    let g = &mut groups[*cur_group];
-    let t = &mut g.tabs[g.cur];
-    let Some(b) = t.buf.as_ref() else { return };
+    let Some(b) = app.groups[gi].tabs[ti].buf.as_ref() else { return };
     let had_filters = !b.filters.is_empty();
-    let d = &mut streams[t.stream].data;
-    if let Some(mut nb) = ingest::switch_delimiter(d, &mut t.parse, b, value, &mut notes) {
-        d.catch_up();
-        nb.rebuild(d);
-        t.buf = Some(nb);
+    if crate::joined::switch(app, gi, ti, value, &mut notes) {
+        let t = &mut app.groups[gi].tabs[ti];
         t.widths_valid = false;
         // the choice stands, whatever the next lines look like
         t.redetect = None;
@@ -1325,6 +1321,7 @@ pub fn set_header(app: &mut App, header: bool) {
         let what = match sp.delim {
             Delimiter::Raw => "Raw lines have",
             Delimiter::Json => "JSON lines have",
+            Delimiter::Yaml => "YAML has",
             _ => "A log format or regex has",
         };
         app.notify(format!("{what} no header line: every line is a row"), Severity::Warning);
@@ -1539,7 +1536,7 @@ pub fn prompt_submitted(app: &mut App, p: Ask, v: String) {
                 return;
             }
             if !v.is_empty()
-                && (matches!(v.as_str(), "raw" | "json" | "kv" | "\\t" | "space" | "space+")
+                && (matches!(v.as_str(), "raw" | "json" | "yaml" | "kv" | "\\t" | "space" | "space+")
                     || !crate::screens::maybe_start_wizard(app, &v, "delimiter"))
             {
                 switch_delimiter(app, &v)
@@ -1569,7 +1566,7 @@ pub fn prompt_submitted(app: &mut App, p: Ask, v: String) {
             if let Some(f) = crate::logformats::by_name(&v_trim) {
                 apply_column_format(app, &f)
             } else if !v.is_empty()
-                && (matches!(v.as_str(), "json" | "kv" | "\\t" | "space" | "space+")
+                && (matches!(v.as_str(), "json" | "yaml" | "kv" | "\\t" | "space" | "space+")
                     || !crate::screens::maybe_start_wizard(app, &v, "column_delimiter"))
             {
                 apply_column_delimiter(app, &v)

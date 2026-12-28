@@ -25,7 +25,8 @@ files      ls -alh, cat, head, tail, grep, sort, uniq -c, cut, wc, jq, du
 machine    ps aux, netstat -tanp, ss, lsof -i, df -h, free, journalctl -f, docker ps
 cluster    kubectl get, describe, logs, top, scale, delete, rollout, set image
            Try kubectl get pods -w | nless, then see what is wrong with checkout
-           A row for each pod: kubectl get pods -o json | jq -c '.items[]' | nless
+           A row for each pod: kubectl get pods -o json | nless
+           Every value of one: kubectl get pod postgres-0 -o yaml | nless
 
 Tab completes, the up arrow brings back a command, Ctrl+C stops one.`;
 const TOOLS = ['cat', 'cut', 'du', 'grep', 'head', 'jq', 'kubectl', 'ls', 'sort', 'tail', 'uniq', 'wc'];

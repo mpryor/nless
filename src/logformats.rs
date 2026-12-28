@@ -598,7 +598,7 @@ pub fn detect_with_inferred<S: AsRef<str>>(sample: &[S], inferred_min_ratio: f64
 
 /// What the `d` prompt reads as a delimiter, even if a format has that name.
 pub fn is_delimiter_word(s: &str) -> bool {
-    matches!(s, "json" | "kv") || crate::suggest::DELIMITER_OPTIONS.contains(&s)
+    matches!(s, "json" | "yaml" | "kv") || crate::suggest::DELIMITER_OPTIONS.contains(&s)
 }
 
 /// The saved or built-in format called `name`.
@@ -703,7 +703,7 @@ pub fn even_columns(sample: &[&str], d: &Delimiter) -> (f64, usize) {
     for l in sample.iter().filter(|l| !py_strip(l).is_empty() && !crate::delimiter::border_rule(l)) {
         lines += 1;
         let n = match d {
-            Delimiter::Json => matches!(crate::pyfmt::json_loads(l), Ok(Value::Object(_))) as usize * 2,
+            Delimiter::Json | Delimiter::Yaml => matches!(crate::pyfmt::json_loads(l), Ok(Value::Object(_))) as usize * 2,
             _ => sp.split(l).map_or(0, |c| c.len()),
         };
         if n > 1 {

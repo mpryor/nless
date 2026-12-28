@@ -26,7 +26,8 @@ New here? Try nless in your browser at [nless.dev](https://nless.dev/), or start
 - **Delimiter swapping** — swap between CSV, TSV, space-aligned, JSON, regex with named capture groups, and raw mode on the fly with `D`; the likeliest come first, and the data previews the highlighted one
 - **JSON & log parsing** — convert unstructured data streams into tabular data; 22 common log formats are detected on load, or chosen with `D` from a list ordered by how well each fits (syslog, Apache, HAProxy, Spring Boot, Rails, and more), and your own regexes can be saved as formats
 - **Logs behind a prefix** — the pod, container and timestamp that `stern`, `kubectl logs --prefix`, `docker compose logs` and CRI log files put in front of each line are recognized together with the format of the rest
-- **Kubernetes-friendly** — built for K8s use-cases like parsing streams from kubectl; an output with several tables, such as `kubectl get all`, opens each table in a buffer of its own
+- **Kubernetes-friendly** — built for K8s use-cases like parsing streams from kubectl; an output with several tables, such as `kubectl get all`, opens each table in a buffer of its own; `-o json` and `-o yaml` are a row for each object
+- **YAML** — a document is a row for each value with its full path; several documents are a row each
 - **Column delimiters** — split a column into more columns using JSON, key=value pairs, a log format, regex, or string delimiters; name the new columns as they are made, and undo splits to restore previous columns
 - **Header control** — `^`, `--header` and `--no-header` say whether the first line names the columns or is a row
 - **Speed** — written in Rust: a CSV of a million rows is loaded in about a tenth of a second (see [The Rust Rewrite](rust-rewrite.md))

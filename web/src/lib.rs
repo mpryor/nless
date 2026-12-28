@@ -98,6 +98,8 @@ mod types;
 mod ui;
 #[path = "../../src/wrappers.rs"]
 mod wrappers;
+#[path = "../../src/yaml.rs"]
+mod yaml;
 
 use std::cell::RefCell;
 use std::io::IsTerminal;

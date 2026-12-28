@@ -118,6 +118,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - **Sorting & pivoting** — one-key sort on any column, as numbers, dates or text. Group by composite key with summary view and drill-in, and add sums, averages and other aggregates per group.
 - **Streaming & tail mode** — live-updating as new data arrives, with arrival timestamps and time window filtering. An endless stream can be held to its newest N lines (`--max-lines`) or to an amount of memory (`--max-memory 500mb`), with the dropped lines counted, or reading can stop at the limit so that no line is dropped (`--at-limit pause`). `:disconnect` closes an input and lets its writer go, keeping what was read. nless warns before its memory runs out, and `:prof` shows its own memory, speed and work as live bars.
 - **JSON & log parsing** — extract nested JSON fields into columns. 22 common log formats (syslog, Apache, HAProxy, Spring Boot, Rails, and more) are detected on load, also behind the prefix that `stern`, `kubectl logs --prefix` or `docker compose logs` puts on each line. Parse anything else with a regex, and save it as a format of your own.
+- **YAML & Kubernetes lists** — a YAML document is a row for each value with its full path, and `kubectl get pods -o json` or `-o yaml` is a row for each pod.
 - **Results you can check** — row accounting (`=`) shows where every line of the input went, `V` shows how a view was built, and `:recipe` exports it as a file that `nless --replay` rebuilds and checks without the TUI.
 - **Pipe mode** — use nless as a pipeline stage with `Q` to pipe and exit, or `--no-tui` for batch mode. Output as CSV, TSV, JSON Lines, raw lines, Markdown or HTML.
 - **Agent control (experimental)** — with `--listen`, an AI agent such as Claude Code can read the view you are looking at and open filtered, grouped or sorted views in a group of its own, with a log of all it did under `o`. Ask it to show you a row and it moves your cursor there. It works through the `nless-mcp` bridge that is installed with nless. See [Agent Control](https://mpryor.github.io/nless/agents/).
@@ -284,7 +285,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - `J` - select a JSON field under the current cell to add as a column
 
 **Delimiter/file parsing**:
-- `D` - choose how lines are split: a delimiter, a saved or built-in log format, or what you type (regex with named capture groups, `raw`, `json`, `kv` for key=value lines, or `  ` for double-space aligned output like kubectl); the likeliest come first, and the data previews the highlighted one
+- `D` - choose how lines are split: a delimiter, a saved or built-in log format, or what you type (regex with named capture groups, `raw`, `json`, `yaml`, `kv` for key=value lines, or `  ` for double-space aligned output like kubectl); the likeliest come first, and the data previews the highlighted one
 - `d` - split a column into more columns using a columnar delimiter (`json`, `kv` for key=value pairs, a log format, regex with named capture groups, or any string); the likeliest come first, rated on the column's values
 - `u` - undo the last column split
 - `^` - read the first line the other way: as a row, or as the header

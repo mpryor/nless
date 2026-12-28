@@ -50,11 +50,13 @@ pub struct Data {
     /// Tables that rows were taken out of, where another table starts
     /// under them: their views are to be made again.
     pub cut: Vec<usize>,
+    /// The lines are the rows of YAML.
+    pub yaml: bool,
 }
 
 impl Data {
     pub fn catch_up(&mut self) {
-        let Data { lines, tables, done, cut } = self;
+        let Data { lines, tables, done, cut, .. } = self;
         for (i, t) in tables.iter_mut().enumerate() {
             let rows = t.rows();
             t.catch_up(lines);

@@ -27,6 +27,8 @@ pub enum Delimiter {
     Raw,
     /// One JSON object per line; its values in key order.
     Json,
+    /// The rows of a YAML document, each a line of JSON (`yaml.rs`).
+    Yaml,
     /// `key=value` pairs, the value of each key in [`Splitter::keys`] a cell.
     Kv,
     /// `re.match` from the line start; every group is a cell.  `re` is
@@ -43,6 +45,7 @@ impl Delimiter {
             "  " | "space+" | "\\s{2,}" | "\\s\\s+" => Delimiter::DoubleSpace,
             "raw" => Delimiter::Raw,
             "json" => Delimiter::Json,
+            "yaml" => Delimiter::Yaml,
             "kv" => Delimiter::Kv,
             "\\t" | "tab" | "\t" => Delimiter::Str("\t".into()),
             "comma" => Delimiter::Str(",".into()),
@@ -63,6 +66,7 @@ impl Delimiter {
             Delimiter::DoubleSpace => "'  '".into(),
             Delimiter::Raw => "raw".into(),
             Delimiter::Json => "json".into(),
+            Delimiter::Yaml => "yaml".into(),
             Delimiter::Kv => "kv".into(),
             Delimiter::Regex { pattern, .. } => pattern.clone(),
         }
@@ -78,6 +82,7 @@ impl Delimiter {
             Delimiter::DoubleSpace => "space+".into(),
             Delimiter::Raw => "raw".into(),
             Delimiter::Json => "json".into(),
+            Delimiter::Yaml => "yaml".into(),
             Delimiter::Kv => "kv".into(),
             Delimiter::Regex { pattern, .. } => format!("regex({pattern})"),
         }
@@ -89,6 +94,11 @@ impl Delimiter {
         // the steps only if they have the groups the engine has
         let quick = crate::pattern::Program::new(&rust).filter(|p| p.groups() + 1 == re.captures_len()).map(std::sync::Arc::new);
         Ok(Delimiter::Regex { pattern: pattern.to_string(), re: Box::new(re), quick })
+    }
+
+    /// Whether the lines it reads are JSON objects.
+    pub fn of_objects(&self) -> bool {
+        matches!(self, Delimiter::Json | Delimiter::Yaml)
     }
 
     pub fn is_space(&self) -> bool {
@@ -371,7 +381,7 @@ impl Splitter {
         }
         // a cell is cut from its line: no tab in the one, none in the other
         // (but for JSON, which writes a tab as \t)
-        let no_tab = !matches!(self.delim, Delimiter::Json) && memchr::memchr(b'\t', line.as_bytes()).is_none();
+        let no_tab = !self.delim.of_objects() && memchr::memchr(b'\t', line.as_bytes()).is_none();
         let mut raw: Vec<Cow<'a, str>> = match &self.delim {
             d if d.is_space() && self.column_positions.as_ref().is_some_and(|p| !p.is_empty()) => {
                 if py_strip(line).is_empty() {
@@ -409,7 +419,7 @@ impl Splitter {
                     Cow::Borrowed(s)
                 }]);
             }
-            Delimiter::Json => {
+            Delimiter::Json | Delimiter::Yaml => {
                 let v: Value = crate::pyfmt::json_loads(line).ok()?;
                 let Value::Object(o) = v else {
                     // .values() on a non-dict raises: the line is skipped
