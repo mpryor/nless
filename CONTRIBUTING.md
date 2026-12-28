@@ -32,9 +32,11 @@ cargo test --release --bin nless perf_tests -- --ignored --nocapture --test-thre
 Pushing to `main` never releases.
 
 1. Set the version in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, and give the version a section in `CHANGELOG.md`.
-2. Run the **Release** workflow. It tests, builds and tries out the packages for every platform. Tick "publish" to also upload them to PyPI, tag the commit, create the GitHub release, upload the crate to crates.io and update the Homebrew formula in `mpryor/homebrew-tap`. A pre-release does not go to Homebrew.
+2. Run the **Release** workflow. It tests, builds and tries out the packages for every platform. Tick "publish" to also upload them to PyPI, tag the commit, create the GitHub release and upload the crate to crates.io.
 
-If publishing stops part-way, re-run the failed jobs of that run; files PyPI already has are passed over, and so is a version crates.io already has. PyPI never accepts a file name twice, even after the file is deleted, so a version it refuses has to be released under a new number. The formula is built from the source package attached to the GitHub release; **Update Homebrew Formula** can be run by hand to repeat that step for a version.
+If publishing stops part-way, re-run the failed jobs of that run; files PyPI already has are passed over, and so is a version crates.io already has. PyPI never accepts a file name twice, even after the file is deleted, so a version it refuses has to be released under a new number.
+
+The Homebrew formula is in [homebrew-core](https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/n/nless.rb) and builds from the tag. Homebrew's bot looks for new versions; if it misses one, run `brew bump-formula-pr --version=X.Y.Z nless`.
 
 The crate holds only the files listed under `include` in `Cargo.toml`. A file the program embeds from outside `src/` and `assets/` has to be added there. The workflow logs in to crates.io as a [trusted publisher](https://crates.io/docs/trusted-publishing), set in the crate's settings there for `release.yml` and the `release-pipeline` environment.
 

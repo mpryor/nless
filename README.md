@@ -32,7 +32,7 @@ pipx install nothing-less
 or
 
 ```bash
-brew install mpryor/tap/nless
+brew install nless
 ```
 
 or, with a Rust toolchain,
