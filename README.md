@@ -26,22 +26,24 @@
 ## Installation
 
 ```bash
-pipx install nothing-less
-```
-
-or
-
-```bash
 brew install nless
 ```
 
 or, with a Rust toolchain,
 
 ```bash
-cargo install --locked nless
+cargo install nless
 ```
 
-nless is a self-contained program for Linux and macOS, on x86-64 and ARM. pipx only downloads it: nothing in it needs Python to run, and `pip install nothing-less` works too. To build it from source, see the [contributing guidelines](CONTRIBUTING.md).
+or, for now, with pipx:
+
+```bash
+pipx install nothing-less
+```
+
+The `nothing-less` package on PyPI is from when nless was a Python app. It installs the same program as the others, and is supported temporarily while people migrate to Homebrew or cargo.
+
+nless is a self-contained program for Linux and macOS, on x86-64 and ARM, and does not need Python to run. To build it from source, see the [contributing guidelines](CONTRIBUTING.md).
 
 ## Usage
 
