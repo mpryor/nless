@@ -577,9 +577,12 @@ impl Plan {
         });
         let shown: Vec<usize> = match &opts.args.columns {
             Some(pat) => {
-                let re = Regex::new(&format!("(?i){}", crate::delimiter::py_regex(pat)))
-                    .map_err(|e| Fatal(format!("nless: bad column pattern {}: {e}", py_repr(pat))))?;
-                (0..names.len()).filter(|&i| re.is_match(&names[i]).unwrap_or(false)).collect()
+                let all: Vec<&str> = names.iter().map(String::as_str).collect();
+                let part = crate::ingest::choose_columns(&all, pat).map_err(|e| Fatal(format!("nless: {e}")))?;
+                let mut shown: Vec<usize> = (0..names.len()).filter(|&i| part[i].is_some()).collect();
+                // in the order of the parts, and those of one part as in the input
+                shown.sort_by_key(|&i| part[i]);
+                shown
             }
             None => (0..names.len()).collect(),
         };

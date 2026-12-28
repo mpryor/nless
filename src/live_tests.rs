@@ -1116,6 +1116,10 @@ mod streaming {
         l.turn();
         assert_eq!(l.columns(0), ["name", "count(*)", "size"]);
         assert!(l.app.toasts.iter().any(|t| t.text.contains("bad column pattern")));
+        crate::actions::filter_columns(&mut l.app, "nosuch");
+        l.turn();
+        assert_eq!(l.columns(0), ["name", "count(*)", "size"]);
+        assert!(l.app.toasts.iter().any(|t| t.text.contains("no column matches 'nosuch'")));
         crate::actions::filter_columns(&mut l.app, "count(*)|name");
         l.turn();
         assert_eq!(l.columns(0), ["count(*)", "name"]);

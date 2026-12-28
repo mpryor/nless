@@ -38,7 +38,7 @@ pub struct Args {
     /// Show only rows within a time window (e.g. 5m, 1h, 30s). Append + for rolling (e.g. 5m+)
     #[arg(short = 'w', long = "time-window")]
     pub time_window: Option<String>,
-    /// Regex to filter visible columns (e.g. 'name|status')
+    /// Columns to show, in this order: names or regexes (e.g. 'name|status')
     #[arg(short = 'c', long)]
     pub columns: Option<String>,
     /// Start in raw pager mode (no delimiter parsing)

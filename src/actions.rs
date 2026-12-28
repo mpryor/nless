@@ -1750,9 +1750,7 @@ pub fn filter_columns(app: &mut App, v: &str) {
         }
         if cols.iter().all(|c| c.hidden) {
             app.notify("At least one column must be visible.", Severity::Warning);
-            for c in cols.iter_mut() {
-                c.hidden = false;
-            }
+            return;
         }
     }
     layout(app, move |b| b.columns = cols);

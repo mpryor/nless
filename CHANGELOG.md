@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.4.0 (2026-12-28)
+
+### Change
+
+- `-c` writes the columns in the order you name them with `--no-tui` too, as the app shows them: `-c 'status|path'` is status first. Before, they kept the order of the file, so **check scripts that read the columns by position**. A group is one part, and keeps the order of the file: `-c '^(status|path)$'`
+
+### Fix
+
+- `-c` with a group, such as `^(path|status)$`, showed no columns in the app
+- a column's name works in `-c`, `C` and `:cols` as it is, also where it has a meaning as a regex, such as `count(*)` or `PORT(S)`
+- a selection that is not a valid regex, or that matches no column, is an error: `--no-tui` exits with 1, and the app leaves the columns as they were. Before, `--no-tui` wrote blank lines, and `C` showed the hidden columns as well
+
 ## 2.3.0 (2026-12-28)
 
 ### Feat

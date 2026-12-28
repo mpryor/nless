@@ -62,3 +62,4 @@ spring_early: as spring
 ex_history: the list of commands has `set max-lines`, `set max-memory` and `set at-limit` (which names `disconnect` too) after `set keymap`; the eight shown are the last eight; `audit` makes the list longer, so the thumb is shorter
 help_tab2: the list of commands is longer by the memory commands (`limit <size>`, `limit <N|size> pause`, `limit <N|size> disconnect`, `disconnect`, `prof`, `prof table`, `set max-memory` and `set at-limit` among them), `header`, `noheader`, `audit` and the marks, which have a section before "Columns", so the scroll bar's thumb is shorter and higher
 coldelim_json: `d json` takes its keys from the whole column, so a column with no JSON says "The column holds no JSON object or array" in place of "Selected cell does not contain a JSON object or array"
+wide: no column's name holds `c1` or `c5` (they are `col1`, `col5`), and a `-c` that matches nothing is an error; Python wrote a blank line for each row

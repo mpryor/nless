@@ -112,3 +112,26 @@ fn columns_filter_handles_grouped_patterns() {
     assert_eq!(code, 1);
     assert!(err.contains("bad column pattern"), "{err}");
 }
+
+/// `-c` chooses what it chooses in the app: in the order given, a column's
+/// name as it is, and an error when nothing matches.
+#[test]
+fn columns_are_chosen_as_in_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("c.csv");
+    std::fs::write(&path, "name,count(*),PORT(S)\na,1,80\n").unwrap();
+    let path = path.to_str().unwrap();
+    for (spec, want) in [
+        ("port(s)|name", "PORT(S),name\r\n80,a\r\n"),
+        ("count(*)", "count(*)\r\n1\r\n"),
+        ("^(port|name)", "name,PORT(S)\r\na,80\r\n"),
+    ] {
+        assert_eq!(run(&["--no-tui", "-c", spec, path]), (0, want.to_string(), String::new()), "{spec}");
+    }
+    // sorted and filtered by columns that are not written, or written elsewhere
+    let (code, out, _) = run(&["--no-tui", "-c", "port(s)|name", "-s", "name=desc", "-f", "count(*)=1", "-o", "json", path]);
+    assert_eq!((code, out.as_str()), (0, "{\"PORT(S)\": \"80\", \"name\": \"a\"}\n"));
+    let (code, out, err) = run(&["--no-tui", "-c", "nosuch", path]);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert_eq!(err, "nless: no column matches 'nosuch' (columns: name, count(*), PORT(S))\n");
+}

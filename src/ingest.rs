@@ -484,43 +484,46 @@ pub fn apply_cli(buf: &mut Buffer, o: &Options, notes: &mut Notes) {
     }
 }
 
-/// `_apply_initial_column_filter` (`-c`). A part that is a column's name
-/// shows that column, whatever the name means as a regex (`count(*)`).
-pub fn apply_column_filter(columns: &mut [Column], spec: &str) -> Result<(), String> {
-    let names: Vec<String> = columns
-        .iter()
-        .filter(|c| !c.is_metadata() && !c.pinned)
-        .map(|c| py_strip(&c.name).to_lowercase())
-        .collect();
+/// What `-c`, `C` and `:cols` choose of the columns in `names`: for each, the
+/// first part of `spec` that shows it. A part that is a column's name shows
+/// that column, whatever the name means as a regex (`count(*)`).
+pub fn choose_columns(names: &[&str], spec: &str) -> Result<Vec<Option<usize>>, String> {
+    let lower: Vec<String> = names.iter().map(|n| py_strip(n).to_lowercase()).collect();
     let mut parts: Vec<(String, Option<fancy_regex::Regex>)> = Vec::new();
-    for part in split_column_pattern(spec, &names) {
+    for part in split_column_pattern(spec, &lower) {
         let part = py_strip(part);
         let name = part.to_lowercase();
         let re = match fancy_regex::Regex::new(&format!("(?i){}", py_regex(part))) {
             Ok(re) => Some(re),
-            Err(_) if names.contains(&name) => None,
+            Err(_) if lower.contains(&name) => None,
             Err(e) => return Err(format!("bad column pattern {}: {e}", crate::batch::py_repr(spec))),
         };
         parts.push((name, re));
     }
-    for col in columns.iter_mut() {
-        if col.is_metadata() || col.pinned {
+    let chosen: Vec<Option<usize>> = names
+        .iter()
+        .zip(&lower)
+        .map(|(name, low)| {
+            parts.iter().position(|(n, re)| n == low || re.as_ref().is_some_and(|r| r.is_match(name).unwrap_or(false)))
+        })
+        .collect();
+    if chosen.iter().all(|c| c.is_none()) {
+        return Err(format!("no column matches {} (columns: {})", crate::batch::py_repr(spec), names.join(", ")));
+    }
+    Ok(chosen)
+}
+
+/// `_apply_initial_column_filter` (`-c`). Pinned columns stay as they are. On
+/// an error so do all the others.
+pub fn apply_column_filter(columns: &mut [Column], spec: &str) -> Result<(), String> {
+    let names: Vec<&str> = columns.iter().filter(|c| !c.is_metadata()).map(|c| c.name.as_str()).collect();
+    let chosen = choose_columns(&names, spec)?;
+    for (col, part) in columns.iter_mut().filter(|c| !c.is_metadata()).zip(chosen) {
+        if col.pinned {
             continue;
         }
-        let name = py_strip(&col.name).to_lowercase();
-        let hit = parts
-            .iter()
-            .position(|(n, re)| *n == name || re.as_ref().is_some_and(|r| r.is_match(&col.name).unwrap_or(false)));
-        match hit {
-            Some(i) => {
-                col.hidden = false;
-                col.render = i;
-            }
-            None => {
-                col.hidden = true;
-                col.render = FAR_RIGHT;
-            }
-        }
+        col.hidden = part.is_none();
+        col.render = part.unwrap_or(FAR_RIGHT);
     }
     Ok(())
 }
@@ -1413,6 +1416,10 @@ mod tests {
         // a name is still a pattern too
         assert_eq!(shown("name").unwrap(), ["name", "username"]);
         assert!(shown("name|size(*").is_err());
+        assert_eq!(
+            shown("nosuch").unwrap_err(),
+            "no column matches 'nosuch' (columns: name, count(*), PORT(S), low (, username)"
+        );
     }
 
     #[test]
