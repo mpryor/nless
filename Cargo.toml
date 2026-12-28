@@ -7,7 +7,9 @@ license = "MIT"
 readme = "README.md"
 repository = "https://github.com/mpryor/nothing-less"
 homepage = "https://mpryor.github.io/nothing-less/"
-publish = false
+# What goes to crates.io, which takes 10 MB at most: the program without its
+# tests' data and the demos.
+include = ["/src/**", "/assets/**", "/CHANGELOG.md", "/README.md", "/LICENSE*"]
 default-run = "nless"
 
 [[bin]]

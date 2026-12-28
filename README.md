@@ -35,6 +35,12 @@ or
 brew install mpryor/tap/nless
 ```
 
+or, with a Rust toolchain,
+
+```bash
+cargo install --locked nless
+```
+
 nless is a self-contained program for Linux and macOS, on x86-64 and ARM. pipx only downloads it: nothing in it needs Python to run, and `pip install nothing-less` works too. To build it from source, see the [contributing guidelines](CONTRIBUTING.md).
 
 ## Usage
