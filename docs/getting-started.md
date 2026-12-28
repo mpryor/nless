@@ -21,7 +21,7 @@ None. nless is a self-contained program for Linux and macOS, on x86-64 and ARM. 
 === "brew"
 
     ```bash
-    brew install mpryor/tap/nless
+    brew install nless
     ```
 
 === "cargo"

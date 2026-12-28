@@ -4,8 +4,8 @@ name: Release
 # builds and checks the packages, which are kept as artifacts of the run.
 # To release: set the version in Cargo.toml, give it a section in
 # CHANGELOG.md, merge, and run this with "publish" ticked. That uploads to
-# PyPI, tags the commit, creates the GitHub release, uploads to crates.io and,
-# unless the version is a pre-release, updates the Homebrew formula.
+# PyPI, tags the commit, creates the GitHub release and uploads to crates.io.
+# Homebrew follows the tags by itself: the formula is in homebrew-core.
 #
 # If publishing stops part-way, re-run the failed jobs of the same run: files
 # PyPI already has are passed over, and so is a version crates.io already has.
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish to PyPI and crates.io, create the GitHub release and update Homebrew"
+        description: "Publish to PyPI and crates.io and create the GitHub release"
         type: boolean
         default: false
 
@@ -107,7 +107,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build from the source package, as Homebrew does
+      - name: Build from the source package
         run: |
           mkdir src-check
           tar -xzf dist/*.tar.gz -C src-check --strip-components=1
@@ -203,13 +203,3 @@ jobs:
         run: cargo publish --locked --no-verify
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
-
-  # The formula builds from the source package of the GitHub release, so this
-  # follows it. The tap does not carry pre-releases.
-  homebrew:
-    if: needs.version.outputs.prerelease == 'false'
-    needs: [version, publish]
-    uses: ./.github/workflows/homebrew-update.yml
-    with:
-      version: ${{ needs.version.outputs.version }}
-    secrets: inherit
