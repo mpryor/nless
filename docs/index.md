@@ -16,7 +16,7 @@
   <img src="assets/demo.webp" width="800px" alt="nless demo — search, filter, sort, and pivot streaming K8s events"/>
 </p>
 
-New here? Start with [Getting Started](getting-started.md), then the [Tutorials](tutorials.md).
+New here? Try nless in your browser at [nless.dev](https://nless.dev/), or start with [Getting Started](getting-started.md), then the [Tutorials](tutorials.md).
 
 ## Features
 
