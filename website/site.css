@@ -34,23 +34,24 @@ kbd { display: inline-block; min-width: 1.7em; padding: 0 0.35em; border: 1px so
 .mast nav a:hover { text-decoration-color: currentColor; }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: clamp(var(--space-sm), 3svh, var(--space-xl)); }
-.head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(20rem, 26rem); column-gap: var(--space-xl); align-items: end; padding-block: clamp(var(--space-md), 4svh, 3.25rem) clamp(var(--space-md), 3.2svh, var(--space-xl)); }
+.head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(20rem, 24rem); column-gap: var(--space-xl); align-items: end; padding-block: clamp(var(--space-md), 4svh, 3.25rem) clamp(var(--space-md), 3.2svh, var(--space-xl)); }
 h1 { white-space: nowrap; font-size: clamp(2.5rem, 4svh + 1.5rem, 4rem); font-weight: 700; font-stretch: 82%; line-height: 1; letter-spacing: -0.024em; }
 /* The face has no italic, and the browser's own slant is too steep: it runs into the next word */
 h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); transform-origin: 0 80%; margin-inline: 0.02em 0.05em; }
-.lead { margin-top: var(--space-xs); font-size: clamp(1.0625rem, 0.6svh + 0.8rem, 1.25rem); line-height: 1.35; color: var(--color-muted); }
+.lead { margin-top: var(--space-xs); font-size: clamp(1.0625rem, 0.6svh + 0.8rem, 1.25rem); line-height: 1.35; text-wrap: balance; color: var(--color-muted); }
 
-/* Install: two commands in one ruled box, the first with the page's one solid button */
+/* Install: two commands in one ruled box. The button lies over its whole row, so a click anywhere copies */
 .install ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-rule-strong); }
-.install li { display: flex; justify-content: space-between; align-items: stretch; min-height: 48px; }
+.install li { position: relative; display: flex; align-items: center; min-height: 48px; }
 .install li + li { border-top: 1px solid var(--color-rule-strong); }
-.install code { align-self: center; padding-left: var(--space-md); font-size: 1.0625rem; white-space: nowrap; }
-.install button { min-width: 6rem; padding: 0.1em var(--space-md) 0; border: 0; border-left: 1px solid var(--color-rule-strong); background: transparent; color: var(--color-accent); font-weight: 700; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
-.install li:first-child button { border-left-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
-.install button:hover { background: var(--color-ground-3); }
-.install li:first-child button:hover { background: var(--color-accent-2); }
-.install button:active { transform: translateY(1px); }
-.install button:disabled { opacity: 0.55; cursor: not-allowed; }
+.install li:has(button:hover) { background: var(--color-ground-2); }
+.install li:has(button:active) { background: var(--color-ground-3); }
+.install code { padding-left: var(--space-md); font-size: 1.0625rem; white-space: nowrap; }
+.install button { position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: center; gap: var(--space-xs); padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-muted); font-weight: 700; cursor: pointer; }
+.install button:hover, .install button:focus-visible, .install button[data-state="done"] { color: var(--color-accent); }
+.install [data-said] { transform: translateY(0.06em); }
+.install .i-done, .install [data-state="done"] .i-copy { display: none; }
+.install [data-state="done"] .i-done { display: inline; }
 
 /* The terminal. Its rows and columns come from the space it has, as in any terminal */
 .stage { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 16rem; container-type: inline-size; background: var(--color-ground); color: var(--color-on-ground); border: 1px solid var(--color-ground-rule); }
@@ -73,11 +74,40 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .sh__ideas button:hover { background: var(--color-ground-3); }
 .sh__ideas button:active { background: var(--color-ground-2); }
 .sh__ideas button:focus-visible { outline-offset: -2px; }
-.sh__ideas code { min-width: 32ch; color: var(--color-ground-signal); font-size: 1em; }
+.sh__ideas code { min-width: 33ch; color: var(--color-ground-signal); font-size: 1em; }
 .tui { height: 100%; overflow: hidden; cursor: default; user-select: none; touch-action: none; }
+[data-state="demo"] .tui { touch-action: auto; }
 .tui__row { height: var(--row); white-space: nowrap; overflow: hidden; }
 .tui__row span { display: inline-block; height: var(--row); white-space: pre; vertical-align: top; }
 .tui__probe { position: absolute; visibility: hidden; white-space: pre; }
+/* The agent of --listen: beside nless where there is room, else under it */
+.agent { display: flex; flex-direction: column; min-height: 0; height: 11.5rem; border-top: 1px solid var(--color-ground-rule); background: var(--color-ground-2); color: var(--color-on-ground); line-height: 1.4; font-size: 1rem; }
+.agent[hidden] { display: none; }
+.agent__log { flex: 1; min-height: 0; overflow: hidden auto; padding: var(--space-sm) var(--space-md); scrollbar-width: thin; scrollbar-color: var(--color-ground-rule) transparent; }
+.agent__log > div { white-space: pre-line; overflow-wrap: anywhere; }
+.agent__q { min-height: 1.4em; font-weight: 700; color: var(--color-ground-signal); }
+.agent__log > .agent__first { display: none; color: var(--color-on-ground-muted); }
+.agent__log > div:not(.agent__first) + .agent__q { margin-top: var(--space-md); }
+.agent__call { font-family: var(--font-code); font-size: 0.82em; line-height: 1.7; color: var(--color-on-ground-muted); }
+.agent__err { color: var(--color-ground-warn); }
+.agent__asks button { display: block; width: 100%; min-height: 44px; padding: 0 var(--space-md); border: 0; border-top: 1px solid var(--color-ground-rule); background: transparent; color: var(--color-on-ground); text-align: left; cursor: pointer; }
+.agent__asks button:hover { background: var(--color-ground-3); }
+.agent__asks button:active { background: var(--color-ground); }
+.agent__asks button:focus-visible { outline-offset: -3px; }
+.agent[data-busy] .agent__asks button { color: var(--color-on-ground-muted); cursor: progress; }
+[data-state="demo"] .agent__asks { display: none; }
+.agent__note { margin: 0; padding: var(--space-xs) var(--space-md); border-top: 1px solid var(--color-ground-rule); font-size: var(--text-sm); color: var(--color-on-ground-muted); }
+@media (min-width: 60.01rem) {
+  .stage:has(> .agent:not([hidden])) { display: grid; grid-template: "screen agent" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) 22rem; }
+  [data-state="demo"].stage:has(> .agent:not([hidden])) { grid-template: "foot foot" auto "screen agent" minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
+  .stage > .term { grid-area: screen; } .stage > .foot { grid-area: foot; }
+  .stage > .agent { grid-area: agent; contain: size; height: auto; border-top: 0; border-left: 1px solid var(--color-ground-rule); }
+}
+@media (max-width: 60rem) {
+  .agent { height: 10.5rem; } .agent__note { display: none; } .agent__log > .agent__first { display: block; }
+  .agent__asks { display: flex; overflow-x: auto; border-top: 1px solid var(--color-ground-rule); }
+  .agent__asks button { flex: none; width: auto; border-top: 0; } .agent__asks button + button { border-left: 1px solid var(--color-ground-rule); }
+}
 .foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); min-height: 48px; padding-left: var(--space-sm); border-top: 1px solid var(--color-ground-rule); }
 .foot__say { color: var(--color-on-ground); line-height: 1.2; }
 [data-state="shell"] .foot__say { color: var(--color-on-ground-muted); }
@@ -98,14 +128,15 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .foot kbd { color: var(--color-ground-signal); border-color: var(--color-ground-rule); }
 
 /* What it does, as one row of a table */
-.facts { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; margin: clamp(var(--space-md), 3svh, var(--space-xl)) 0 0; }
+.facts { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; column-gap: var(--space-sm); margin: clamp(var(--space-md), 3svh, var(--space-xl)) 0 0; }
 .facts div { padding-left: var(--space-md); border-left: 1px solid var(--color-rule-strong); line-height: 1.4; }
 .facts dt { font-weight: 700; }
-.facts dd { margin: 0; font-size: 1rem; color: var(--color-muted); }
+.facts dd { margin: 0; text-wrap: balance; font-size: 1rem; color: var(--color-muted); }
+.facts dd a { white-space: nowrap; } .facts div:first-child dd { max-width: 15rem; } .facts div:nth-child(4) dd { max-width: 12.5rem; }
 .facts a { color: var(--color-ink); } .facts code, .facts kbd { color: var(--color-ink); }
 
 @media (max-width: 78rem) and (min-width: 40.01rem) {
-  .facts { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: var(--space-md); }
+  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-md); column-gap: var(--space-md); }
   .facts div { padding-left: var(--space-sm); }
 }
 @media (max-width: 60rem) {
@@ -120,12 +151,19 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
   .mast nav a:nth-child(3) { display: none; }
   .mast { min-height: 44px; } .mast nav { gap: var(--space-sm); }
   .mast__name { font-size: var(--text-lg); gap: var(--space-2xs); } .mast__name svg { width: 25px; height: 22px; }
-  main { padding-bottom: var(--space-sm); }
-  .head { row-gap: var(--space-sm); padding-block: var(--space-xs) var(--space-sm); }
+  /* A phone scrolls: the headline and a terminal tall enough to use fill the first screen, and installing comes after trying */
+  main { padding-bottom: var(--space-xl); }
+  .head { display: contents; }
+  .head__say { padding-block: var(--space-sm) var(--space-md); }
+  .install { order: 1; margin-top: var(--space-lg); }
+  main > section { order: 2; }
   h1 { font-size: min(8.4vw, 3.25rem); }
-  .lead { margin-top: var(--space-2xs); font-size: 1rem; line-height: 1.3; }
-  .install li { min-height: 44px; } .install code { padding-left: var(--space-sm); font-size: 1rem; } .install button { min-width: 5rem; }
-  .stage { min-height: 14rem; }
+  .lead { margin-top: var(--space-xs); font-size: 1.0625rem; line-height: 1.35; }
+  .install li { min-height: 44px; } .install code { padding-left: var(--space-sm); font-size: 1rem; } .install button { padding: 0 var(--space-sm); }
+  .stage { flex: none; height: clamp(22rem, 100svh - 13rem, 36rem); min-height: 0; }
+  [data-state="nless"].stage:has(> .agent:not([hidden])) { height: clamp(30rem, 100svh - 5rem, 40rem); }
+  .agent { height: 9rem; font-size: 0.9375rem; } [data-state="demo"] .agent { height: 7rem; }
+  .agent__log { padding: var(--space-xs); } .agent__asks button { padding: 0 var(--space-sm); }
   .term { --row: 1.125rem; padding: var(--space-xs); }
   .sh { inset: var(--space-xs); }
   .sh__ideas button { padding: 0; } .sh__ideas code { min-width: 0; } .sh__ideas span { display: none; }
@@ -133,6 +171,8 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
   .foot button { min-height: 44px; padding: 0 0.55rem; }
   [data-state="demo"] .foot__say { padding-inline: var(--space-xs); font-size: 1rem; }
   [data-state="nless"] .foot__acts { flex: 1; justify-content: space-between; }
-  .facts { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-xs); }
-  .facts div { display: grid; grid-template-columns: 4rem minmax(0, 1fr); padding: 0; border: 0; line-height: 1.45; }
+  .facts { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-lg); }
+  .facts div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); padding: var(--space-xs) 0; border: 0; line-height: 1.45; }
+  .facts div:nth-child(n) dd { max-width: none; }
+  .facts div + div { border-top: 1px solid var(--color-rule); }
 }

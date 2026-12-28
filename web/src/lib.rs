@@ -304,10 +304,8 @@ pub extern "C" fn start(w: u32, h: u32) {
     }
     let mut app = app::App::new(opts, false);
     app.size = (w as u16, h as u16);
+    // (--listen needs no socket here: the page hands the requests to `agent`)
     app.open_initial();
-    if app.opts.args.listen {
-        app.start_control_server();
-    }
     let term = ratatui::Terminal::new(Screen::new(w as u16, h as u16)).expect("a screen");
     RUNNING.set(Some(Running { app, term, beat: app::Beat::new(), out: String::new() }));
 }
@@ -398,6 +396,21 @@ unsafe fn taken(ptr: *mut u8, len: usize) -> Vec<u8> {
 pub unsafe extern "C" fn paste(ptr: *mut u8, len: usize) {
     let text = unsafe { taken(ptr, len) };
     ev::push(ev::Event::Paste(String::from_utf8_lossy(&text).into_owned()));
+}
+
+/// One request of an agent, the line the MCP bridge would write to the socket.
+/// The answer is JSON; its length is `frame_len`.
+///
+/// # Safety
+/// As for `taken`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn agent(ptr: *mut u8, len: usize) -> *const u8 {
+    let line = unsafe { taken(ptr, len) };
+    with(|r| {
+        r.out = r.app.handle_control(&line);
+        r.out.as_ptr()
+    })
+    .unwrap_or(std::ptr::null())
 }
 
 /// Whole lines that were piped in: 0 taken, 1 paused (offer them again),
