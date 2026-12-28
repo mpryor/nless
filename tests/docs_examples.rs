@@ -39,6 +39,12 @@ fn output_of(command: &str, dir: &Path, home: &Path) -> String {
     text(&o.stdout) + &text(&o.stderr)
 }
 
+/// Without the blanks before each line: `uniq -c` pads its counts to another
+/// width on macOS.
+fn unpadded(s: &str) -> Vec<&str> {
+    s.lines().map(str::trim_start).collect()
+}
+
 /// The lines from the fence at or after `at` to its end: (first line inside,
 /// line of the closing fence).
 fn block(lines: &[String], at: usize) -> Option<(usize, usize)> {
@@ -76,11 +82,12 @@ fn examples_print_what_the_pages_say() {
             let (said, got) = (inside(a, b), output_of(&command, dir.path(), home.path()));
             ran += 1;
             at = b + 1;
-            if said != got && bless {
+            let same = said == got || command.contains("uniq -c") && unpadded(&said) == unpadded(&got);
+            if !same && bless {
                 let new: Vec<String> = got.lines().map(|l| format!("{}{l}", " ".repeat(indent))).collect();
                 at = a + new.len() + 1;
                 lines.splice(a..b, new);
-            } else if said != got {
+            } else if !same {
                 wrong.push(format!("{name}\n$ {command}--- the page says\n{said}--- it prints\n{got}"));
             }
         }
