@@ -2060,7 +2060,7 @@ impl App {
         let Some(t) = self.cur_tab() else { return };
         let (h, rows) = self.view_rows(t);
         let (path, tx) = (path.to_string(), self.tx.clone());
-        std::thread::spawn(move || {
+        input::background(move || {
             let fmt = Format::from_path(&path);
             let r = std::fs::File::create(&path).and_then(|f| {
                 let mut f = std::io::BufWriter::new(f);
@@ -2111,99 +2111,9 @@ impl App {
         if let Ok(s) = term.size() {
             self.size = (s.width, s.height);
         }
-        let mut last_draw = Instant::now() - Duration::from_secs(1);
-        let mut search_wait = false;
-        let mut last_spin = Instant::now();
-        let mut last_roll = Instant::now();
-        let mut last_memory = Instant::now();
-        let mut last_fit = Instant::now() - crate::limit::FIT_EVERY;
+        let mut beat = Beat::new();
         while !self.quit {
-            // (lines that wait under a limit on the memory are taken at
-            // once: their reader reads no further until they are)
-            let wait = Duration::from_millis(if self.behind { 1 } else { 30 });
-            let keys = event::poll(wait)?;
-            // (what the turn takes from here is work, and is timed for `:prof`)
-            let turn = Instant::now();
-            let mut drew = Duration::ZERO;
-            if keys {
-                loop {
-                    let ev = event::read()?;
-                    self.on_event(ev);
-                    if !event::poll(Duration::ZERO)? || self.quit {
-                        break;
-                    }
-                }
-            }
-            self.pump();
-            if !self.session_checked && self.started.elapsed() >= Duration::from_millis(300) {
-                self.session_checked = true;
-                crate::sessions::startup(self);
-                self.dirty = true;
-            }
-            if last_roll.elapsed() >= Duration::from_secs(1) {
-                last_roll = Instant::now();
-                self.roll_windows();
-            }
-            if last_memory.elapsed() >= Duration::from_secs(1) {
-                last_memory = Instant::now();
-                self.check_memory();
-                self.prof_tick(Instant::now());
-            }
-            // (what fits a limit on the memory is worked out more often:
-            // a file is read at a hundred megabytes in that second)
-            if let Some(m) = self.memory_limit
-                && (last_fit.elapsed() >= crate::limit::FIT_EVERY || self.unfit >= crate::limit::part(m.bytes))
-            {
-                last_fit = Instant::now();
-                self.hold_to_memory();
-            }
-            if last_spin.elapsed() >= Duration::from_millis(100) {
-                last_spin = Instant::now();
-                self.frame += 1;
-                let now = Instant::now();
-                let before = self.toasts.len();
-                self.toasts.retain(|t| t.until > now);
-                if self.caption.as_ref().is_some_and(|c| c.1 <= now) {
-                    self.caption = None;
-                    self.dirty = true;
-                }
-                let blink = self.frame % 8 == 0
-                    && self.groups.len() > 1
-                    && self.groups[self.cur_group].name.starts_with('⏵')
-                    && self.streams.get(self.groups[self.cur_group].stream).is_some_and(|s| !s.done);
-                if blink
-                    || before != self.toasts.len()
-                    || self.expire_flash()
-                    || self.cur_tab().is_some_and(|t| t.buf.is_none())
-                {
-                    self.dirty = true;
-                }
-            }
-            // widths that the twice-a-second limit left unmeasured are measured
-            // once it has passed, also when nothing else asks for a frame
-            if !self.dirty && self.cur_tab().is_some_and(|t| (!t.widths_valid || t.widths_grow) && t.buf.is_some() && t.widths_at.elapsed() >= Duration::from_millis(500)) {
-                self.dirty = true;
-            }
-            if self.dirty && last_draw.elapsed() >= Duration::from_millis(16) {
-                self.ensure_widths();
-                let (gi, ti) = (self.cur_group, self.groups[self.cur_group].cur);
-                if let Some(t) = self.groups[gi].tabs.get_mut(ti) {
-                    if t.refresh_search(&self.streams[t.stream].data, false) {
-                        search_wait = true;
-                    }
-                }
-                let before = Instant::now();
-                term.draw(|f| crate::ui::draw(f, self)).map_err(|e| std::io::Error::other(e.to_string()))?;
-                drew = before.elapsed();
-                self.dirty = false;
-                last_draw = Instant::now();
-                if std::mem::take(&mut search_wait) {
-                    self.dirty = true;
-                }
-            }
-            if let Some(p) = &mut self.prof {
-                p.turn(turn.elapsed(), drew);
-            }
+            self.turn(term, &mut beat)?;
         }
         for s in self.streams.iter_mut() {
             if let Some(mut c) = s.child.take() {
@@ -2211,6 +2121,122 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    /// One turn of the loop: the keys that wait, what the inputs sent, and a
+    /// frame if anything changed.
+    pub fn turn<B: ratatui::backend::Backend>(&mut self, term: &mut ratatui::Terminal<B>, beat: &mut Beat) -> std::io::Result<()> {
+        // (lines that wait under a limit on the memory are taken at
+        // once: their reader reads no further until they are)
+        let wait = Duration::from_millis(if self.behind { 1 } else { 30 });
+        let keys = event::poll(wait)?;
+        // (what the turn takes from here is work, and is timed for `:prof`)
+        let turn = Instant::now();
+        let mut drew = Duration::ZERO;
+        if keys {
+            loop {
+                let ev = event::read()?;
+                self.on_event(ev);
+                if !event::poll(Duration::ZERO)? || self.quit {
+                    break;
+                }
+            }
+        }
+        self.pump();
+        if !self.session_checked && self.started.elapsed() >= Duration::from_millis(300) {
+            self.session_checked = true;
+            crate::sessions::startup(self);
+            self.dirty = true;
+        }
+        if beat.last_roll.elapsed() >= Duration::from_secs(1) {
+            beat.last_roll = Instant::now();
+            self.roll_windows();
+        }
+        if beat.last_memory.elapsed() >= Duration::from_secs(1) {
+            beat.last_memory = Instant::now();
+            self.check_memory();
+            self.prof_tick(Instant::now());
+        }
+        // (what fits a limit on the memory is worked out more often:
+        // a file is read at a hundred megabytes in that second)
+        if let Some(m) = self.memory_limit
+            && (beat.last_fit.elapsed() >= crate::limit::FIT_EVERY || self.unfit >= crate::limit::part(m.bytes))
+        {
+            beat.last_fit = Instant::now();
+            self.hold_to_memory();
+        }
+        if beat.last_spin.elapsed() >= Duration::from_millis(100) {
+            beat.last_spin = Instant::now();
+            self.frame += 1;
+            let now = Instant::now();
+            let before = self.toasts.len();
+            self.toasts.retain(|t| t.until > now);
+            if self.caption.as_ref().is_some_and(|c| c.1 <= now) {
+                self.caption = None;
+                self.dirty = true;
+            }
+            let blink = self.frame % 8 == 0
+                && self.groups.len() > 1
+                && self.groups[self.cur_group].name.starts_with('⏵')
+                && self.streams.get(self.groups[self.cur_group].stream).is_some_and(|s| !s.done);
+            if blink
+                || before != self.toasts.len()
+                || self.expire_flash()
+                || self.cur_tab().is_some_and(|t| t.buf.is_none())
+            {
+                self.dirty = true;
+            }
+        }
+        // widths that the twice-a-second limit left unmeasured are measured
+        // once it has passed, also when nothing else asks for a frame
+        if !self.dirty && self.cur_tab().is_some_and(|t| (!t.widths_valid || t.widths_grow) && t.buf.is_some() && t.widths_at.elapsed() >= Duration::from_millis(500)) {
+            self.dirty = true;
+        }
+        if self.dirty && beat.last_draw.elapsed() >= Duration::from_millis(16) {
+            self.ensure_widths();
+            let (gi, ti) = (self.cur_group, self.groups[self.cur_group].cur);
+            if let Some(t) = self.groups[gi].tabs.get_mut(ti) {
+                if t.refresh_search(&self.streams[t.stream].data, false) {
+                    beat.search_wait = true;
+                }
+            }
+            let before = Instant::now();
+            term.draw(|f| crate::ui::draw(f, self)).map_err(|e| std::io::Error::other(e.to_string()))?;
+            drew = before.elapsed();
+            self.dirty = false;
+            beat.last_draw = Instant::now();
+            if std::mem::take(&mut beat.search_wait) {
+                self.dirty = true;
+            }
+        }
+        if let Some(p) = &mut self.prof {
+            p.turn(turn.elapsed(), drew);
+        }
+        Ok(())
+    }
+}
+
+/// When the loop last did what it does only now and then.
+pub struct Beat {
+    last_draw: Instant,
+    search_wait: bool,
+    last_spin: Instant,
+    last_roll: Instant,
+    last_memory: Instant,
+    last_fit: Instant,
+}
+
+impl Beat {
+    pub fn new() -> Self {
+        let now = Instant::now();
+        Beat {
+            last_draw: now - Duration::from_secs(1),
+            search_wait: false,
+            last_spin: now,
+            last_roll: now,
+            last_memory: now,
+            last_fit: now - crate::limit::FIT_EVERY,
+        }
     }
 }
 
