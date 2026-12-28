@@ -11,13 +11,13 @@
 <p align="center">
   <a href="https://pypi.org/project/nothing-less/"><img src="https://img.shields.io/pypi/v/nothing-less" alt="PyPI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"/></a>
-  <a href="https://github.com/mpryor/nothing-less/actions/workflows/ci.yml"><img src="https://github.com/mpryor/nothing-less/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="https://github.com/mpryor/nless/actions/workflows/ci.yml"><img src="https://github.com/mpryor/nless/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
 </p>
 
 <p align="center">
-  <a href="https://mpryor.github.io/nothing-less/">Documentation</a> ·
-  <a href="https://mpryor.github.io/nothing-less/tutorials/">Tutorials</a> ·
-  <a href="https://mpryor.github.io/nothing-less/keybindings/">Keybindings</a> ·
+  <a href="https://mpryor.github.io/nless/">Documentation</a> ·
+  <a href="https://mpryor.github.io/nless/tutorials/">Tutorials</a> ·
+  <a href="https://mpryor.github.io/nless/keybindings/">Keybindings</a> ·
   <a href="#installation">Install</a>
 </p>
 
@@ -33,6 +33,12 @@ or
 
 ```bash
 brew install mpryor/tap/nless
+```
+
+or, with a Rust toolchain,
+
+```bash
+cargo install --locked nless
 ```
 
 nless is a self-contained program for Linux and macOS, on x86-64 and ARM. pipx only downloads it: nothing in it needs Python to run, and `pip install nothing-less` works too. To build it from source, see the [contributing guidelines](CONTRIBUTING.md).
@@ -95,7 +101,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 I frequently need to explore streaming tabular data: server logs, kubectl output, CSV exports, CI pipelines. None of the existing tools had exactly the feature set I wanted, so I built nless.
 
 - **Zero config** — pipe in anything and nless infers the structure.
-- **Fast** — written in Rust. A CSV of a million rows is loaded in about a tenth of a second, and a stream of 50,000 lines a second stays sorted, filtered and grouped as it arrives. [How it got there](https://mpryor.github.io/nothing-less/rust-rewrite/).
+- **Fast** — written in Rust. A CSV of a million rows is loaded in about a tenth of a second, and a stream of 50,000 lines a second stays sorted, filtered and grouped as it arrives. [How it got there](https://mpryor.github.io/nless/rust-rewrite/).
 - **Numbers you can check** — `=` recounts a view from its source lines and shows where every line went: parsed or not, filtered out, grouped. Cells that are not numbers are counted and reported, never guessed at, and a view can be exported as a recipe that rebuilds and checks it later.
 - **Stream-native** — built for data that's still arriving, with streaming features like tail mode, arrival timestamps, and time window filtering.
 - **Vi-native** — if you know Vim, nless should feel familiar. If you don't, choose from the other built-in keymaps or build your own. 
@@ -111,7 +117,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - **JSON & log parsing** — extract nested JSON fields into columns. 22 common log formats (syslog, Apache, HAProxy, Spring Boot, Rails, and more) are detected on load, also behind the prefix that `stern`, `kubectl logs --prefix` or `docker compose logs` puts on each line. Parse anything else with a regex, and save it as a format of your own.
 - **Results you can check** — row accounting (`=`) shows where every line of the input went, `V` shows how a view was built, and `:recipe` exports it as a file that `nless --replay` rebuilds and checks without the TUI.
 - **Pipe mode** — use nless as a pipeline stage with `Q` to pipe and exit, or `--no-tui` for batch mode. Output as CSV, TSV, JSON Lines, raw lines, Markdown or HTML.
-- **Agent control (experimental)** — with `--listen`, an AI agent such as Claude Code can read the view you are looking at and open filtered, grouped or sorted views in a group of its own, with a log of all it did under `o`. Ask it to show you a row and it moves your cursor there. It works through the `nless-mcp` bridge that is installed with nless. See [Agent Control](https://mpryor.github.io/nothing-less/agents/).
+- **Agent control (experimental)** — with `--listen`, an AI agent such as Claude Code can read the view you are looking at and open filtered, grouped or sorted views in a group of its own, with a log of all it did under `o`. Ask it to show you a row and it moves your cursor there. It works through the `nless-mcp` bridge that is installed with nless. See [Agent Control](https://mpryor.github.io/nless/agents/).
 
 <details>
 <summary>All features</summary>
@@ -306,7 +312,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - Click buffer tabs or group bar to switch
 - Menu bar for mouse-driven access to all actions
 
-See the [full keybinding reference](https://mpryor.github.io/nothing-less/keybindings/) and [tutorials](https://mpryor.github.io/nothing-less/tutorials/) for more.
+See the [full keybinding reference](https://mpryor.github.io/nless/keybindings/) and [tutorials](https://mpryor.github.io/nless/tutorials/) for more.
 
 </details>
 
@@ -318,7 +324,7 @@ Contributions are welcome! See the [contributing guidelines](CONTRIBUTING.md) fo
 
 If nless doesn't have what you need, check out these other great tools:
 
-| | [nless](https://github.com/mpryor/nothing-less) | [VisiData](https://www.visidata.org/) | [csvlens](https://github.com/YS-L/csvlens) | [lnav](https://github.com/tstack/lnav) | [Toolong](https://github.com/Textualize/toolong) |
+| | [nless](https://github.com/mpryor/nless) | [VisiData](https://www.visidata.org/) | [csvlens](https://github.com/YS-L/csvlens) | [lnav](https://github.com/tstack/lnav) | [Toolong](https://github.com/Textualize/toolong) |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Focus** | Tabular data pager | Data multitool | CSV viewer | Log navigator | Log viewer |
 | **Language** | Rust | Python | Rust | C++ | Python |
@@ -341,7 +347,7 @@ If nless doesn't have what you need, check out these other great tools:
 
 :white_check_mark: full support · :heavy_minus_sign: partial · :x: not supported
 
-Last checked December 2026. Corrections are welcome. For what sets nless apart from each tool, and when to choose the other one, see [How nless compares](https://mpryor.github.io/nothing-less/comparisons/).
+Last checked December 2026. Corrections are welcome. For what sets nless apart from each tool, and when to choose the other one, see [How nless compares](https://mpryor.github.io/nless/comparisons/).
 
 [^lnav-csv]: In the 0.15.0 beta, for CSV, TSV and similar files whose columns are declared in a format definition, and for metrics CSVs that start with a timestamp column.
 [^vd-sql]: On database sources such as SQLite, DuckDB and PostgreSQL, not on other files.

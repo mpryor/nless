@@ -10,7 +10,7 @@ import urllib.request
 
 version = sys.argv[1]
 url = (
-    "https://github.com/mpryor/nothing-less/releases/download/"
+    "https://github.com/mpryor/nless/releases/download/"
     f"{version}/nothing_less-{version}.tar.gz"
 )
 try:

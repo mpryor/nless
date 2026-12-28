@@ -7,7 +7,7 @@ cargo run --release -- tests/golden/inputs/people-1000.csv
 cargo test --release
 ```
 
-[How nless works inside](https://mpryor.github.io/nothing-less/internals/) is a short tour of the code.
+[How nless works inside](https://mpryor.github.io/nless/internals/) is a short tour of the code.
 
 ## Semantic Commit Messages
 Make sure to follow the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification when making commits.
@@ -32,9 +32,11 @@ cargo test --release --bin nless perf_tests -- --ignored --nocapture --test-thre
 Pushing to `main` never releases.
 
 1. Set the version in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, and give the version a section in `CHANGELOG.md`.
-2. Run the **Release** workflow. It tests, builds and tries out the packages for every platform. Tick "publish" to also upload them to PyPI, tag the commit, create the GitHub release and update the Homebrew formula in `mpryor/homebrew-tap`. A pre-release does not go to Homebrew.
+2. Run the **Release** workflow. It tests, builds and tries out the packages for every platform. Tick "publish" to also upload them to PyPI, tag the commit, create the GitHub release, upload the crate to crates.io and update the Homebrew formula in `mpryor/homebrew-tap`. A pre-release does not go to Homebrew.
 
-If publishing stops part-way, re-run the failed jobs of that run; files PyPI already has are passed over. PyPI never accepts a file name twice, even after the file is deleted, so a version it refuses has to be released under a new number. The formula is built from the source package attached to the GitHub release; **Update Homebrew Formula** can be run by hand to repeat that step for a version.
+If publishing stops part-way, re-run the failed jobs of that run; files PyPI already has are passed over, and so is a version crates.io already has. PyPI never accepts a file name twice, even after the file is deleted, so a version it refuses has to be released under a new number. The formula is built from the source package attached to the GitHub release; **Update Homebrew Formula** can be run by hand to repeat that step for a version.
+
+The crate holds only the files listed under `include` in `Cargo.toml`. A file the program embeds from outside `src/` and `assets/` has to be added there. The workflow logs in to crates.io as a [trusted publisher](https://crates.io/docs/trusted-publishing), set in the crate's settings there for `release.yml` and the `release-pipeline` environment.
 
 A pre-release is written `2.0.0-rc.1` in `Cargo.toml`, and is `2.0.0rc1` on PyPI and as a tag.
 

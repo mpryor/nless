@@ -1,8 +1,8 @@
 # How nless compares
 
-These summaries cover what sets nless apart from each tool, and when the other tool is the better choice. The [feature table](https://github.com/mpryor/nothing-less#alternatives) has the side-by-side view.
+These summaries cover what sets nless apart from each tool, and when the other tool is the better choice. The [feature table](https://github.com/mpryor/nless#alternatives) has the side-by-side view.
 
-Last checked in December 2026 against lnav 0.14.1 and the 0.15.0 beta, VisiData 3.5.1, csvlens 0.15.1 and Toolong 1.4.0. [Corrections are welcome](https://github.com/mpryor/nothing-less/issues).
+Last checked in December 2026 against lnav 0.14.1 and the 0.15.0 beta, VisiData 3.5.1, csvlens 0.15.1 and Toolong 1.4.0. [Corrections are welcome](https://github.com/mpryor/nless/issues).
 
 | Tool | In one line |
 |---|---|

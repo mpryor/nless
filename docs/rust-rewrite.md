@@ -17,7 +17,7 @@ The Rust column is version 2.0.2. The first Rust release, 2.0.0, was already mos
 
 "Rust is faster than Python" doesn't explain a table like that. The speedups run from 36× to 1,300×, and Python's own building blocks (`str.split`, `sorted`, `re`) are written in C and are not slow.
 
-This post takes the gain apart. Three changes account for most of it, and they get most of the space. Each one comes with a few lines of Python and a few lines of Rust that do the same job, timed on the same machine, so you can see what it is worth by itself. All of the code is in [`scripts/rewrite-bench`](https://github.com/mpryor/nothing-less/tree/main/scripts/rewrite-bench), and the [last section](#run-it-yourself) shows how to run it.
+This post takes the gain apart. Three changes account for most of it, and they get most of the space. Each one comes with a few lines of Python and a few lines of Rust that do the same job, timed on the same machine, so you can see what it is worth by itself. All of the code is in [`scripts/rewrite-bench`](https://github.com/mpryor/nless/tree/main/scripts/rewrite-bench), and the [last section](#run-it-yourself) shows how to run it.
 
 ## Key takeaways
 
@@ -215,7 +215,7 @@ In Rust, `&text[a..b]` is a pointer and a length. Nothing is copied, and the com
 
 ### What nless stores
 
-In [`src/store.rs`](https://github.com/mpryor/nothing-less/blob/main/src/store.rs):
+In [`src/store.rs`](https://github.com/mpryor/nless/blob/main/src/store.rs):
 
 - The lines of an input are kept once, in one `String` that only grows.
 - A cell is `CellRef { start: u32, len: u32 }`, counted from the start of its line.
@@ -233,7 +233,7 @@ Lines get the same treatment. The usual way to read a file gives you a `Vec<Stri
 | Rust, `Vec<String>`, mimalloc | 38 ms | 116 MB |
 | Rust, one `String` and the line starts | 17 ms | 90 MB |
 
-The reader thread hands text to the UI thread in this form ([`Block` in `src/input.rs`](https://github.com/mpryor/nothing-less/blob/main/src/input.rs)), so a line is never an allocation of its own.
+The reader thread hands text to the UI thread in this form ([`Block` in `src/input.rs`](https://github.com/mpryor/nless/blob/main/src/input.rs)), so a line is never an allocation of its own.
 
 ### Searching the text, not the cells
 
@@ -356,7 +356,7 @@ def merge_in(order, keys, new):
 
 In Python, the fastest way to add 5,000 rows to a sorted million is to sort the million again. The merge is a million steps of bytecode, and that loses to a full sort in C. So 1.x did the sensible thing for Python: once a sorted view had more than 1,000 rows, new lines made it build the view again from scratch.
 
-In Rust, the merge is 35 times cheaper than the sort. So every buffer in 2.0 has two paths ([`src/buffer.rs`](https://github.com/mpryor/nothing-less/blob/main/src/buffer.rs)):
+In Rust, the merge is 35 times cheaper than the sort. So every buffer in 2.0 has two paths ([`src/buffer.rs`](https://github.com/mpryor/nless/blob/main/src/buffer.rs)):
 
 - `rebuild` makes the view from nothing.
 - `update` filters only the new rows, makes keys only for them, and merges them in. Groups are updated in place.
@@ -550,7 +550,7 @@ pub fn sort_pairs(keys: &[f64], par: bool) -> Vec<u32> {
 
 The order that comes out is the same, and the benchmark checks that it is.
 
-Text columns get the same treatment in the app ([`src/sortkeys.rs`](https://github.com/mpryor/nothing-less/blob/main/src/sortkeys.rs)). Each name is written once as bytes that compare the way `name2` and `name10` should, and eight of those bytes sit beside the row number. Most comparisons end there. Only a tie in the eight bytes goes on to read the rest of the key.
+Text columns get the same treatment in the app ([`src/sortkeys.rs`](https://github.com/mpryor/nless/blob/main/src/sortkeys.rs)). Each name is written once as bytes that compare the way `name2` and `name10` should, and eight of those bytes sit beside the row number. Most comparisons end there. Only a tie in the eight bytes goes on to read the rest of the key.
 
 ### SIMD, a block at a time
 
@@ -604,7 +604,7 @@ Taking every block costs the same however close together the hits are. It finds 
 
 #### What it did for the load
 
-nless now splits lines this way, in [`src/scan.rs`](https://github.com/mpryor/nothing-less/blob/main/src/scan.rs). A few details:
+nless now splits lines this way, in [`src/scan.rs`](https://github.com/mpryor/nless/blob/main/src/scan.rs). A few details:
 
 - It works for any delimiter that is a single byte, and for runs of spaces.
 - It uses AVX2 (32 bytes) where the processor has it, SSE2 (16 bytes) on any other x86-64 machine, and NEON on ARM64, which covers every Apple silicon Mac. The choice is made at run time.
@@ -637,7 +637,7 @@ Both libraries are correct, and both are general. A log file is a million lines 
 
 The `regex` crate can say very quickly whether a line matches. Saying where each group starts and ends is much slower, because it has to switch to an engine that carries the group positions along at every step.
 
-But a log format is nearly always a simple pattern. `(\S+) (\d+),(.*?),(.*)` is a run of one kind of character, then a literal, then another run. So when you give nless a pattern, it tries to turn the pattern into a short list of steps like that ([`src/pattern.rs`](https://github.com/mpryor/nothing-less/blob/main/src/pattern.rs)), and runs the steps on each line:
+But a log format is nearly always a simple pattern. `(\S+) (\d+),(.*?),(.*)` is a run of one kind of character, then a literal, then another run. So when you give nless a pattern, it tries to turn the pattern into a short list of steps like that ([`src/pattern.rs`](https://github.com/mpryor/nless/blob/main/src/pattern.rs)), and runs the steps on each line:
 
 - A run that cannot be followed by one of its own characters never has to give any back. `\S+` before a space is like that, and so is `\d+` before a comma. It becomes a single loop.
 - A run that can, such as `.*?` before a comma, can only end where the next literal starts. `memchr` finds that place directly, where a regex engine would try every byte on the way.
@@ -647,7 +647,7 @@ The pattern is read with `fancy-regex`'s own parser, so it means the same thing 
 
 #### JSON
 
-`serde_json` read each line into a tree: a map with a `String` for every key and every value, built and thrown away for each line. Each value was then written out again as a cell. [`src/jsonrow.rs`](https://github.com/mpryor/nothing-less/blob/main/src/jsonrow.rs) walks the line once and builds nothing:
+`serde_json` read each line into a tree: a map with a `String` for every key and every value, built and thrown away for each line. Each value was then written out again as a cell. [`src/jsonrow.rs`](https://github.com/mpryor/nless/blob/main/src/jsonrow.rs) walks the line once and builds nothing:
 
 - A string with no escapes in it is a position in the line, as in section 2. So is a number that Python would print the same way.
 - Log lines have the same keys in the same order. The text between two values, such as `,"status":"`, is the same on this line as on the last one, so it is compared with the last line's in one step and not parsed again.

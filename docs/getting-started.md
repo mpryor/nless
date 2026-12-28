@@ -2,7 +2,7 @@
 
 ## Dependencies
 
-None. nless is a self-contained program for Linux and macOS, on x86-64 and ARM. pip, pipx and [Homebrew](https://brew.sh/) are only ways to download it.
+None. nless is a self-contained program for Linux and macOS, on x86-64 and ARM. pip, pipx and [Homebrew](https://brew.sh/) are only ways to download it, and `cargo` builds it.
 
 ## Installation
 
@@ -24,11 +24,17 @@ None. nless is a self-contained program for Linux and macOS, on x86-64 and ARM. 
     brew install mpryor/tap/nless
     ```
 
+=== "cargo"
+
+    ```bash
+    cargo install --locked nless
+    ```
+
 === "source"
 
     ```bash
-    git clone https://github.com/mpryor/nothing-less
-    cargo install --locked --path nothing-less
+    git clone https://github.com/mpryor/nless
+    cargo install --locked --path nless
     ```
 
 ## Usage

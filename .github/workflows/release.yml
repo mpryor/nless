@@ -4,17 +4,18 @@ name: Release
 # builds and checks the packages, which are kept as artifacts of the run.
 # To release: set the version in Cargo.toml, give it a section in
 # CHANGELOG.md, merge, and run this with "publish" ticked. That uploads to
-# PyPI, tags the commit, creates the GitHub release and, unless the version
-# is a pre-release, updates the Homebrew formula.
+# PyPI, tags the commit, creates the GitHub release, uploads to crates.io and,
+# unless the version is a pre-release, updates the Homebrew formula.
 #
 # If publishing stops part-way, re-run the failed jobs of the same run: files
-# PyPI already has are passed over. PyPI never takes a file name twice, even
-# after the file is deleted, so a version it refuses needs a new number.
+# PyPI already has are passed over, and so is a version crates.io already has.
+# PyPI never takes a file name twice, even after the file is deleted, so a
+# version it refuses needs a new number.
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish to PyPI, create the GitHub release and update Homebrew"
+        description: "Publish to PyPI and crates.io, create the GitHub release and update Homebrew"
         type: boolean
         default: false
 
@@ -113,6 +114,9 @@ jobs:
           cargo install --locked --path src-check --root installed
           installed/bin/nless --version
 
+      - name: Build the crate from the files crates.io would get
+        run: cargo package --locked
+
       - uses: actions/upload-artifact@v4
         with:
           name: sdist
@@ -168,6 +172,37 @@ jobs:
           files: |
             sdist/*.tar.gz
             wheels/*.whl
+
+      - uses: actions/checkout@v4
+        with:
+          path: crate
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The index has one line per version, written as in Cargo.toml.
+      - name: See whether crates.io has the version
+        id: crate
+        working-directory: crate
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if curl -fsS https://index.crates.io/nl/es/nless | jq -e --arg v "$version" -s 'any(.[]; .vers == $v)' > /dev/null; then
+            echo "crates.io already has $version"
+          else
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to crates.io
+        if: steps.crate.outputs.missing == 'true'
+        id: crates-io
+        uses: rust-lang/crates-io-auth-action@v1
+
+      # The sdist job has already built it from the same files.
+      - name: Publish the crate to crates.io
+        if: steps.crate.outputs.missing == 'true'
+        working-directory: crate
+        run: cargo publish --locked --no-verify
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
 
   # The formula builds from the source package of the GitHub release, so this
   # follows it. The tap does not carry pre-releases.

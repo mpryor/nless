@@ -13,8 +13,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/mpryor/nothing-less"
-Issues = "https://github.com/mpryor/nothing-less/issues"
+Homepage = "https://github.com/mpryor/nless"
+Issues = "https://github.com/mpryor/nless/issues"
 
 [build-system]
 requires = ["hatchling"]

@@ -1173,9 +1173,9 @@ The table has three columns: Command, Alias and Description.
   1. An ASCII-art `nless` logo in accent.
   2. `"v{version}"` in muted.
   3. A links line: `"GitHub · Docs · Report Issue · Author"`, linking to:
-     - https://github.com/mpryor/nothing-less
-     - https://mpryor.github.io/nothing-less/
-     - https://github.com/mpryor/nothing-less/issues
+     - https://github.com/mpryor/nless
+     - https://mpryor.github.io/nless/
+     - https://github.com/mpryor/nless/issues
      - https://mpryor.dev
   4. Markdown text: "Nless is a TUI to explore and analyze data - filter, search, sort, group, and export it!"
   5. "There are a few ways you can populate nless with data:" followed by bullets:
