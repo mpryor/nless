@@ -451,7 +451,9 @@ pub fn apply_cli(buf: &mut Buffer, o: &Options, notes: &mut Notes) {
     buf.reveal_pivot_hidden();
     buf.sort = sort;
     if let Some(spec) = &o.args.columns {
-        apply_column_filter(&mut buf.columns, spec);
+        if let Err(e) = apply_column_filter(&mut buf.columns, spec) {
+            notes.errors.push(e);
+        }
     }
     if let Some(w) = &o.args.time_window {
         buf.set_initial_window(w);
@@ -470,18 +472,19 @@ pub fn apply_cli(buf: &mut Buffer, o: &Options, notes: &mut Notes) {
 }
 
 /// `_apply_initial_column_filter` (`-c`).
-pub fn apply_column_filter(columns: &mut [Column], spec: &str) {
-    let regexes: Vec<Option<fancy_regex::Regex>> = spec
-        .split('|')
-        .map(|n| fancy_regex::Regex::new(&format!("(?i){}", py_regex(py_strip(n)))).ok())
-        .collect();
+pub fn apply_column_filter(columns: &mut [Column], spec: &str) -> Result<(), String> {
+    let regexes: Vec<fancy_regex::Regex> = split_column_pattern(spec)
+        .into_iter()
+        .map(|n| {
+            fancy_regex::Regex::new(&format!("(?i){}", py_regex(py_strip(n))))
+                .map_err(|e| format!("bad column pattern {}: {e}", crate::batch::py_repr(spec)))
+        })
+        .collect::<Result<_, _>>()?;
     for col in columns.iter_mut() {
         if col.is_metadata() || col.pinned {
             continue;
         }
-        let hit = regexes
-            .iter()
-            .position(|r| r.as_ref().is_some_and(|r| r.is_match(&col.name).unwrap_or(false)));
+        let hit = regexes.iter().position(|r| r.is_match(&col.name).unwrap_or(false));
         match hit {
             Some(i) => {
                 col.hidden = false;
@@ -493,6 +496,50 @@ pub fn apply_column_filter(columns: &mut [Column], spec: &str) {
             }
         }
     }
+    Ok(())
+}
+
+/// Split `-c` on top-level `|`, keeping groups, classes and escapes whole.
+fn split_column_pattern(spec: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut depth = 0usize;
+    let mut in_class = false;
+    let mut class_first = false;
+    let mut escaped = false;
+    for (i, c) in spec.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if c == '\\' {
+            escaped = true;
+            continue;
+        }
+        if in_class {
+            if c == ']' && !class_first {
+                in_class = false;
+            } else if !(c == '^' && class_first) {
+                class_first = false;
+            }
+            continue;
+        }
+        match c {
+            '[' => {
+                in_class = true;
+                class_first = true;
+            }
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            '|' if depth == 0 => {
+                parts.push(&spec[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&spec[start..]);
+    parts
 }
 
 /// Lines a table left out, how many, and up to 200 of them.
@@ -1253,6 +1300,37 @@ mod tests {
         assert_eq!(b.unique, ["ID"]);
         assert_eq!(n.errors.len(), 1);
         assert!(n.errors[0].contains("'team'"));
+    }
+
+    #[test]
+    fn columns_cli_handles_grouped_patterns_and_reports_bad_ones() {
+        let visible = |spec: &str| {
+            let mut d = data_of(&["method,path,status,size", "GET,/a,200,10", "POST,/b,500,20"]);
+            let mut p = Parse::default();
+            let mut n = Notes::default();
+            let args = <crate::cli::Args as clap::Parser>::parse_from(["nless", "-c", spec]);
+            let o = crate::cli::validate(args).unwrap();
+            let b = setup(&mut d, &mut p, Some(&o), None, None, &mut n).unwrap();
+            let shown: Vec<String> = b.visible().iter().map(|&i| b.columns[i].name.clone()).collect();
+            (shown, n.errors)
+        };
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(visible("status|path").0, names(&["status", "path"]));
+        assert_eq!(visible("^(method|path|status|size)$").0, names(&["method", "path", "status", "size"]));
+        assert_eq!(visible("^(path|status)$").0, names(&["path", "status"]));
+        let (shown, errors) = visible("(");
+        assert_eq!(shown, names(&["method", "path", "status", "size"]));
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("bad column pattern"), "{errors:?}");
+    }
+
+    #[test]
+    fn column_patterns_split_only_at_top_level() {
+        assert_eq!(split_column_pattern("a|b"), ["a", "b"]);
+        assert_eq!(split_column_pattern("^(a|b)$|c"), ["^(a|b)$", "c"]);
+        assert_eq!(split_column_pattern(r"a\|b|c"), [r"a\|b", "c"]);
+        assert_eq!(split_column_pattern("[a|b]|c"), ["[a|b]", "c"]);
+        assert_eq!(split_column_pattern("[]|]|c"), ["[]|]", "c"]);
     }
 
     #[test]
