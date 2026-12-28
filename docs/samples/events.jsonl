@@ -1,0 +1,8 @@
+{"time": "2026-03-01T09:00:01Z", "level": "info", "service": "api", "event": "request", "ms": 12}
+{"time": "2026-03-01T09:00:02Z", "level": "info", "service": "api", "event": "request", "ms": 18}
+{"time": "2026-03-01T09:00:04Z", "level": "error", "service": "payments", "event": "timeout", "ms": 5003}
+{"time": "2026-03-01T09:00:07Z", "level": "info", "service": "web", "event": "render", "ms": 44}
+{"time": "2026-03-01T09:00:09Z", "level": "warn", "service": "payments", "event": "retry", "ms": 812}
+{"time": "2026-03-01T09:00:12Z", "level": "info", "service": "api", "event": "request", "ms": 15}
+{"time": "2026-03-01T09:00:15Z", "level": "error", "service": "payments", "event": "timeout", "ms": 5001}
+{"time": "2026-03-01T09:00:20Z", "level": "info", "service": "web", "event": "render", "ms": 39}

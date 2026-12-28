@@ -1,0 +1,12 @@
+2025-03-01 08:00:01 INFO  GET /api/health 200 user=system ip=10.0.0.1
+2025-03-01 08:00:15 INFO  configuration reloaded
+2025-03-01 08:01:22 WARN  GET /api/users 429 user=alice ip=10.0.0.50
+2025-03-01 08:01:45 ERROR POST /api/orders 500 user=bob ip=10.0.0.51
+2025-03-01 08:02:10 INFO  GET /api/users/1 200 user=alice ip=10.0.0.50
+2025-03-01 08:02:33 ERROR GET /api/orders/99 500 user=carol ip=10.0.0.52
+2025-03-01 08:03:01 WARN  POST /api/users 400 user=dave ip=10.0.0.53
+2025-03-01 08:03:15 INFO  GET /api/health 200 user=system ip=10.0.0.1
+2025-03-01 08:04:00 ERROR DELETE /api/users/5 403 user=eve ip=10.0.0.54
+2025-03-01 08:04:22 INFO  PUT /api/users/1 200 user=alice ip=10.0.0.50
+2025-03-01 08:05:10 ERROR POST /api/orders 500 user=bob ip=10.0.0.51
+2025-03-01 08:05:45 INFO  GET /api/orders 200 user=frank ip=10.0.0.55

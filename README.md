@@ -104,7 +104,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 I frequently need to explore streaming tabular data: server logs, kubectl output, CSV exports, CI pipelines. None of the existing tools had exactly the feature set I wanted, so I built nless.
 
 - **Zero config** — pipe in anything and nless infers the structure.
-- **Fast** — written in Rust. A CSV of a million rows is loaded in about a tenth of a second, and a stream of 50,000 lines a second stays sorted, filtered and grouped as it arrives. [How it got there](https://mpryor.github.io/nless/rust-rewrite/).
+- **Fast** — written in Rust. A CSV of a million rows is loaded in about a tenth of a second, and a stream of 50,000 lines a second stays sorted, filtered and grouped as it arrives. [Measurements](https://mpryor.github.io/nless/performance/).
 - **Numbers you can check** — `=` recounts a view from its source lines and shows where every line went: parsed or not, filtered out, grouped. Cells that are not numbers are counted and reported, never guessed at, and a view can be exported as a recipe that rebuilds and checks it later.
 - **Stream-native** — built for data that's still arriving, with streaming features like tail mode, arrival timestamps, and time window filtering.
 - **Vi-native** — if you know Vim, nless should feel familiar. If you don't, choose from the other built-in keymaps or build your own. 
@@ -157,7 +157,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - **Time window filtering** — show only recent rows with `@` (e.g. `5m`, `1h`). Append `+` for rolling windows. Prefix with a column name to filter by parsed timestamps (e.g. `timestamp 5m`).
 - **Timestamp parsing & conversion** — auto-detects datetime columns (epoch, ISO 8601, syslog, etc.) for type-aware sorting. Convert formats with `@colname -> target` (epoch, iso, relative, strftime, with optional timezone conversion). Also available from the CLI with `--format-timestamp` / `-F` for batch pipelines.
 - **Raw pager mode** — `--raw` or auto-detected. A fast virtual-rendering pager for unstructured text, handling million-line files without columnar overhead.
-- **Excluded lines** — view lines that failed to parse or were removed by filters with `~`, with chained accumulation across buffers.
+- **Excluded lines** — `~` opens the lines that no open buffer shows, because they failed to parse or were filtered out.
 - **Pipe mode** — use nless as a pipeline stage. Interactive exploration with `Q` to pipe and exit, batch mode with `--no-tui`, or `--tui` to force interactive mode.
 - **Mouse support** — click column headers to sort, double-click pivot rows to drill in, right-click for context menus, navigate via the menu bar.
 - **Merge files** — combine multiple files into a single view with a `_source` column using `--merge`.
@@ -273,7 +273,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - `nless --replay view.recipe.json [file]` - rebuild the table without the TUI, checked against the recording
 
 **Excluded Lines**:
-- `~` - view excluded lines (parse failures + filtered rows), with chained accumulation
+- `~` - view the lines that no open buffer shows (parse failures and filtered rows)
 
 **Sorting & Aggregations**:
 - `s` - toggle ascending/descending sort on the current column
@@ -316,7 +316,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - Click buffer tabs or group bar to switch
 - Menu bar for mouse-driven access to all actions
 
-See the [full keybinding reference](https://mpryor.github.io/nless/keybindings/) and [tutorials](https://mpryor.github.io/nless/tutorials/) for more.
+See [all the keys](https://mpryor.github.io/nless/keybindings/), the [command-line options](https://mpryor.github.io/nless/command-line/) and the [tutorials](https://mpryor.github.io/nless/tutorials/) for more.
 
 </details>
 

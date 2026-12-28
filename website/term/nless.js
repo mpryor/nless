@@ -13,18 +13,23 @@ export function load() {
 }
 
 /**
- * Start nless. `stdin` is bytes, text or a stream (`next(n)` gives n lines, `next()` those that are due).
+ * Start nless. `copied` is given the text of each copy. `stdin` is bytes, text or a stream (`next(n)` gives n lines, `next()` those that are due).
  * What answers at once (--help, --no-tui) comes back as `{ out, err, code }`;
  * otherwise the result has `turn`, `key` and the rest, until `turn` says it has quit.
  */
 export async function run({ args, files, cols, rows, stdin, stdinName, ttyOut = true, copied }) {
   const module = await load();
   const said = { 1: [], 2: [] };
+  // OSC 52 is how a program asks its terminal to copy
+  const tty = (part) => {
+    const text = /\x1b\]52;c;([^\x07]*)\x07/.exec(new TextDecoder().decode(part))?.[1];
+    if (text !== undefined) copied?.(new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0))));
+  };
   const live = typeof stdin?.next === 'function', coded = (t) => (typeof t === 'string' ? new TextEncoder().encode(t) : t);
   const env = { HOME: '/.home', TERM: 'xterm-256color', COLORTERM: 'truecolor' };
   if (stdinName) env.NLESS_STDIN = stdinName;
   const first = coded(live ? stdin.next(200) : stdin);
-  const host = wasi({ args: ['nless', ...args], env, files, ttyOut, ttyIn: stdin === undefined, stdin: first, write: (fd, part) => said[fd].push(part) });
+  const host = wasi({ args: ['nless', ...args], env, files, ttyOut, ttyIn: stdin === undefined, stdin: first, write: (fd, part) => (fd === 'tty' ? tty(part) : said[fd].push(part)) });
   const { exports: x } = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: host.imports });
   host.use({ exports: x });
   const all = (fd) => { const d = new TextDecoder(); return said[fd].map((p) => d.decode(p, { stream: true })).join('') + d.decode(); };
@@ -76,6 +81,11 @@ export async function run({ args, files, cols, rows, stdin, stdinName, ttyOut = 
       const { result, error } = JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, at, x.frame_len()).slice()));
       if (error) throw new Error(error.message);
       return result;
+    },
+    /** The whole cell at the cursor, or null where a double click opens a row instead. */
+    cell() {
+      const at = x.cell();
+      return JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, at, x.frame_len()).slice()));
     },
     resize: (c, r) => x.resize(c, r),
     typing: () => x.typing() === 1,

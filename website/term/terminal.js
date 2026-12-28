@@ -3,32 +3,49 @@ import { Files } from './wasi.js';
 import { questions } from './agent.js';
 import { load, run } from './nless.js';
 import { HELP, IDEAS, RATE, ROWS, command, complete, fill, isStream, needsLarge, parse, prepare } from './shell.js';
+import { vi } from './vi.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const BOLD = 1, DIM = 2, ITALIC = 4, UNDER = 8, REVERSE = 64;
 const SHIFT = 1, CTRL = 2, ALT = 4;
 
+// `say` is shown, and with `read` there is time to read it before anything moves; `hold` is time to look at the result
 const DEMO = [
-  { type: 'kubectl logs -f pod1234 | nless', say: 'Pipe a log into nless' },
-  { hold: 2800, say: `${RATE.toLocaleString('en')} lines a second, each field in a column` },
-  { key: 'l', hold: 350 }, { key: 'l', hold: 900, say: 'Move to the path column' },
-  { key: 'U', hold: 4200, say: 'U counts the rows of each path, live' },
+  { type: 'kubectl logs -f pod1234 | nless', say: 'Pipe a log into nless', read: 1300 },
+  { hold: 4800, say: `${RATE.toLocaleString('en')} lines a second, each field in a column` },
+  { say: 'Move to the path column', read: 1300 }, { key: 'l', hold: 700 }, { key: 'l', hold: 1500 },
+  { key: 'U', hold: 5600, say: 'Press U to count the rows of each path, live', read: 2000 },
   { quit: true },
-  { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Open a file the same way' },
-  { hold: 2000, say: `${ROWS.toLocaleString('en')} requests, and the format was recognized` },
-  { keys: ':filter status ^5', say: 'Keep only the server errors' },
-  { key: 'Enter', hold: 3000, say: 'The errors open in a tab of their own' },
+  { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Open a file the same way', read: 1300 },
+  { hold: 4200, say: `${ROWS.toLocaleString('en')} requests, and the format was recognized` },
+  { keys: ':filter status ^5', hold: 1100, say: 'Keep only the server errors', read: 1500 },
+  { key: 'Enter', hold: 4600, say: 'The errors open in a tab of their own' },
   { quit: true },
-  { type: 'kubectl get pods | nless --listen', say: 'Let an AI agent work beside you' },
-  { hold: 1500, say: 'It sees the table that you see' },
-  { ask: 0, hold: 3600, say: 'Its answer is a view, in a tab you can check' },
-  { ask: 1, hold: 4000, say: 'And it can point at the row it means' },
+  { type: 'kubectl get pods | nless --listen', say: 'Let an AI agent work beside you', read: 1600 },
+  { hold: 3400, say: 'It sees the table that you see' },
+  { ask: 0, say: 'Ask it a question', read: 1000 },
+  { hold: 5200, say: 'Its answer is a view, in a tab you can check' },
+  { ask: 1, say: 'Ask it another', read: 1000 },
+  { hold: 5200, say: 'It can point at the row it means' },
 ];
 // Colours nless takes from no theme: its background, its active tab, and its notices
 const PALETTE = { '#121212': '', '#0178d4': 'var(--color-accent)', '#343f49': 'var(--color-ground-3)' };
 const colour = (c) => PALETTE[c?.toLowerCase()] ?? c;
 const narrow = () => innerWidth < 640;
+// An icon, drawn in the lines of those on the rest of the page
+const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 20 20', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true' })) s.setAttribute(k, v); s.append(...d.split('|').map((one) => { const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', one); return p; })); return s; };
+const ICONS = { you: 'M10 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z|M3 17.5c0-3.3 3-5 7-5s7 1.7 7 5', agent: 'M8.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z|M15.5 12.5v5|M13 15h5', larger: 'M12 3h5v5M17 3l-5.5 5.5M8 17H3v-5M3 17l5.5-5.5', smaller: 'M17 8.5h-5.5V3M11.5 8.5L17 3M3 11.5h5.5V17M8.5 11.5L3 17' };
+// What a double click takes: a name, a path, an address or a time, without the punctuation after it
+const WORD = /[\p{L}\p{N}_./:@%+~#?&*-]/u;
+const wordAt = (chars, i) => {
+  if (!WORD.test(chars[i] ?? ' ')) return undefined;
+  let from = i, to = i + 1;
+  while (from && WORD.test(chars[from - 1])) from--;
+  while (to < chars.length && WORD.test(chars[to])) to++;
+  while (to > i + 1 && /[.:?&]/.test(chars[to - 1])) to--;
+  return [from, to];
+};
 const HINTS = [['s', 'sort'], ['f', 'filter'], ['U', 'count'], ['?', 'help'], ['q', 'close']];
 
 export function terminal(root) {
@@ -41,7 +58,8 @@ export function terminal(root) {
   past.setAttribute('role', 'log');
   tui.hidden = true;
   const typed = el('span', 'sh__typed'), caret = el('span', 'sh__caret', ' '), after = el('span', 'sh__typed');
-  now.append(el('span', 'sh__ps', '$ '), typed, caret, after);
+  const ps = el('span', 'sh__ps', '$ ');
+  now.append(ps, typed, caret, after);
   log.append(past, now);
   const input = el('textarea', 'term__input');
   for (const [k, v] of Object.entries({ 'aria-label': 'Terminal. Type a command, for example: cat users.csv | nless', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', rows: 1 })) input.setAttribute(k, v);
@@ -59,11 +77,19 @@ export function terminal(root) {
   let app, asking = false, playing = false, stream, line = '', at = 0, turn = 0;
   const history = [];
   let back = 0, kept = '';
+  // the keys of the line: vi's, or with `set -o emacs` those of most shells
+  const lineKeys = vi();
+  let viKeys = true;
+  try { viKeys = localStorage.getItem('nless-line-keys') !== 'emacs'; } catch { /* not kept, then */ }
 
   // ---- the shell's text
+  let told = false;
   const down = () => { log.scrollTop = log.scrollHeight; };
   const show = () => {
-    typed.textContent = line.slice(0, at); caret.textContent = line[at] ?? ' '; after.textContent = line.slice(at + 1);
+    const looking = lineKeys.pattern;
+    ps.textContent = looking === undefined ? '$ ' : '/';
+    typed.textContent = looking ?? line.slice(0, at); caret.textContent = (looking === undefined && line[at]) || ' '; after.textContent = looking === undefined ? line.slice(at + 1) : '';
+    if (now.classList.toggle('sh__now--normal', lineKeys.normal) !== told) { told = lineKeys.normal; if (!playing) chrome(); }
     now.hidden = !!stream; down();
   };
   const print = (text, cls) => {
@@ -143,7 +169,15 @@ export function terminal(root) {
     if (app) { app.resize(...size); drawn = []; step(); } else down();
   }).observe(screen);
 
-  const tell = (text, cls) => { const e = el('div', cls, text); talk.append(e); talk.scrollTop = talk.scrollHeight; return e; };
+  const tell = (text, cls, into = talk) => { const e = el('div', cls, text); into.append(e); talk.scrollTop = talk.scrollHeight; return e; };
+  /** A message of one of the two, which `tell` then writes in. */
+  const message = (who, name) => {
+    const m = el('div', `agent__msg agent__msg--${who}`), body = el('div', 'agent__body');
+    m.append(icon(ICONS[who]), body);
+    body.append(el('span', 'agent__who', name));
+    talk.append(m);
+    return body;
+  };
   /** Open the pane. The questions wait for the columns, which wait for the first lines. */
   async function meet() {
     const mine = app;
@@ -169,21 +203,23 @@ export function terminal(root) {
     if (asking || !app) return;
     const mine = app, on = () => { if (app !== mine) throw new Error('gone'); };
     asking = true; pane.dataset.busy = '';
+    let reply;
     try {
-      const line = tell('', 'agent__q');
-      if (slowly) for (const c of text) { line.textContent += c; await wait(32); on(); } else line.textContent = text;
+      const line = tell('', 'agent__q', message('you', 'You'));
+      if (slowly) for (const c of text) { line.textContent += c; await wait(45); on(); } else line.textContent = text;
+      reply = message('agent', 'Agent');
       const said = await answer(async (method, params) => {
         const what = params?.spec?.name;
-        tell(`${method}${what ? ` "${what}"` : ''}`, 'agent__call');
+        tell(`${method}${what ? ` "${what}"` : ''}`, 'agent__call', reply);
         // painted before nless is asked, as a recount of a million lines takes seconds
-        await wait(slowly ? 600 : 250); on();
+        await wait(slowly ? 1100 : 250); on();
         const r = mine.agent(method, params);
         step(); on();
         return r;
       });
-      await wait(slowly ? 500 : 150); on();
-      tell(said);
-    } catch (e) { if (app === mine) tell(e.message, 'agent__err'); }
+      await wait(slowly ? 900 : 150); on();
+      tell(said, 'agent__said', reply);
+    } catch (e) { if (app === mine) tell(e.message, 'agent__err', reply); }
     if (app === mine) { asking = false; delete pane.dataset.busy; }
   }
 
@@ -197,12 +233,21 @@ export function terminal(root) {
     for (let i = out.indexOf(NL); i >= 0 && i < from; i = out.indexOf(NL, i + 1)) before++;
     print((before ? `(${before.toLocaleString('en')} lines before these)\n` : '') + new TextDecoder().decode(out.subarray(Math.max(0, from))));
   };
+  /** `set -o vi`, `set -o emacs`, and `set -o` for which it is. */
+  function option([how, name, ...more]) {
+    if (how !== '-o' && how !== '+o') { print('usage: set -o vi, or set -o emacs', 'sh__err'); return; }
+    if (!name) { print(`emacs   ${viKeys ? 'off' : 'on'}\nvi      ${viKeys ? 'on' : 'off'}`); return; }
+    if (more.length || !['vi', 'emacs'].includes(name)) { print(`set: ${[name, ...more].join(' ')}: this small shell has vi and emacs`, 'sh__err'); return; }
+    viKeys = (name === 'vi') === (how === '-o');
+    try { localStorage.setItem('nless-line-keys', viKeys ? 'vi' : 'emacs'); } catch { /* not kept, then */ }
+  }
   async function execute(text) {
     const mine = ++turn;
     const stages = parse(text, files);
     if (!stages[0].length) return;
     if (stages.length === 1 && stages[0][0] === 'clear') { past.textContent = ''; return; }
     if (stages.length === 1 && stages[0][0] === 'help') { help(); return; }
+    if (stages.length === 1 && stages[0][0] === 'set') { option(stages[0].slice(1)); return; }
     if (needsLarge(stages)) { const slow = setTimeout(() => print(`making ${ROWS.toLocaleString('en')} lines (once)`, 'sh__quiet'), 250); await prepare(files); clearTimeout(slow); if (mine !== turn) return; }
     let out;
     for (let i = 0; i < stages.length; i++) {
@@ -212,7 +257,7 @@ export function terminal(root) {
       measure();
       const slow = setTimeout(() => print('loading nless (about 1 MB, once)', 'sh__quiet'), 250);
       let r;
-      try { r = await run({ args, files, cols: size[0], rows: size[1], stdin: out, stdinName: out === undefined ? undefined : text.slice(0, stages.pipes[i - 1]).trim(), ttyOut: tty }); } finally { clearTimeout(slow); }
+      try { r = await run({ args, files, cols: size[0], rows: size[1], stdin: out, stdinName: out === undefined ? undefined : text.slice(0, stages.pipes[i - 1]).trim(), ttyOut: tty, copied }); } finally { clearTimeout(slow); }
       if (mine !== turn) return;
       if (r.code !== undefined) { print(r.err, 'sh__err'); if (r.code) return; out = r.out; continue; }
       app = r; log.hidden = true; tui.hidden = false; drawn = [];
@@ -236,24 +281,40 @@ export function terminal(root) {
     const text = line;
     print(`$ ${text}`, 'sh__line');
     if (text.trim() && history.at(-1) !== text) history.push(text);
-    back = 0; set('');
+    back = 0; lineKeys.fresh(); set('');
     busy = true; now.hidden = true;
     try { await execute(text); } catch (e) { print(e.message.includes('nless.wasm') || e instanceof TypeError ? 'nless could not be loaded. Check the connection and try again.' : e.message, 'sh__err'); }
     busy = false; show();
   }
 
   // ---- keys
+  /** Another line of the history: some lines back, the one at a number, or the next that has some text in it. */
+  function recall({ history: by, entry, seek, newer }) {
+    let to = entry ? history.length + 1 - entry : by === undefined ? undefined : Math.max(0, Math.min(history.length, back + by));
+    if (seek) { to = back; do to += newer ? -1 : 1; while (to > 0 && to <= history.length && !history.at(-to).includes(seek)); }
+    if (to === undefined || to === back || to < 0 || to > history.length || (seek && !to)) return false;
+    if (!back) kept = line;
+    back = to;
+    const text = back ? history.at(-back) : kept;
+    set(text, lineKeys.normal ? 0 : text.length);
+    return true;
+  }
   function shellKey(key, mods) {
     if (stream) { if (key === 'c' && mods & CTRL) stop(); return true; }
     if (busy) return true;
     if (mods & CTRL) {
-      if (key === 'c') { print(`$ ${line}^C`, 'sh__line'); set(''); }
+      if (key === 'c') { print(`$ ${line}^C`, 'sh__line'); lineKeys.fresh(); back = 0; set(''); }
+      else if (key === '[' && viKeys) return shellKey('Escape', 0);
       else if (key === 'u') set(line.slice(at), 0);
       else if (key === 'k') set(line.slice(0, at));
       else if (key === 'a') set(line, 0);
       else if (key === 'e') set(line);
       else return false;
       return true;
+    }
+    if (viKeys && !(mods & ALT)) {
+      const did = lineKeys.key(key, line, at);
+      if (did) { if (did.line !== undefined) set(did.line, did.at); else if (!recall(did)) show(); return true; }
     }
     if ([...key].length === 1 && !(mods & ALT)) { set(line.slice(0, at) + key + line.slice(at), at + key.length); return true; }
     switch (key) {
@@ -264,8 +325,8 @@ export function terminal(root) {
       case 'ArrowRight': set(line, Math.min(line.length, at + 1)); return true;
       case 'Home': set(line, 0); return true;
       case 'End': set(line); return true;
-      case 'ArrowUp': if (back < history.length) { if (!back) kept = line; back++; set(history.at(-back)); } return true;
-      case 'ArrowDown': if (back) { back--; set(back ? history.at(-back) : kept); } return true;
+      case 'ArrowUp': recall({ history: 1 }); return true;
+      case 'ArrowDown': recall({ history: -1 }); return true;
       case 'Tab': {
         if (!line || mods & SHIFT) return false;
         const c = complete(line, files);
@@ -277,14 +338,14 @@ export function terminal(root) {
     }
   }
   function press(key, mods = 0) {
-    lift();
+    lift(); globalThis.CSS?.highlights?.delete('copied');
     if (!app) return shellKey(key, mods);
     if (key === 'Tab' && !app.typing()) return false;
     const took = app.key(key, mods);
     if (took) step();
     return took;
   }
-  const browsers = (e) => e.metaKey || e.key === 'F5' || e.key === 'F11' || e.key === 'F12' || (e.ctrlKey && (e.shiftKey || !/^[a-z]$/.test(e.key) || 'rtnwvlp'.includes(e.key) || (e.key === 'c' && String(getSelection()))));
+  const browsers = (e) => e.metaKey || (e.altKey && e.key === 'Enter') || (e.ctrlKey && e.key === '[' ? false : e.key === 'F5' || e.key === 'F11' || e.key === 'F12' || (e.ctrlKey && (e.shiftKey || !/^[a-z]$/.test(e.key) || 'rtnwvlp'.includes(e.key) || (e.key === 'c' && String(getSelection())))));
   const onKey = (e) => {
     if (e.isComposing || e.keyCode === 229 || browsers(e)) return;
     if (playing) { if (['Tab', 'Shift', 'Control', 'Alt'].includes(e.key)) return; e.preventDefault(); skip(); return; }
@@ -304,10 +365,14 @@ export function terminal(root) {
     rest();
   });
   input.addEventListener('compositionend', () => { const text = input.value.replace(/^ /, ''); for (const c of text) press(c); rest(); });
-  input.addEventListener('paste', (e) => {
-    e.preventDefault();
-    const text = e.clipboardData.getData('text');
-    if (app) { app.paste(text); step(); } else if (!busy && !stream && !playing) { const one = text.replace(/\s*\n\s*/g, ' ').trim(); set(line.slice(0, at) + one + line.slice(at), at + one.length); }
+  const paste = (text) => {
+    if (playing || !text) return;
+    if (app) { app.paste(text); step(); } else if (!busy && !stream) { const one = text.replace(/\s*\n\s*/g, ' ').trim(), to = at + (lineKeys.normal && line ? 1 : 0); set(line.slice(0, to) + one + line.slice(to), to + one.length - (lineKeys.normal ? 1 : 0)); }
+  };
+  // (with nothing in focus it is meant for the terminal, as typing is)
+  document.addEventListener('paste', (e) => {
+    if (e.target !== input && document.activeElement !== document.body) return;
+    e.preventDefault(); paste(e.clipboardData.getData('text')); input.focus({ preventScroll: true });
   });
   rest();
   // Typing with nothing in focus is meant for the terminal
@@ -316,6 +381,85 @@ export function terminal(root) {
     if ([...e.key].length !== 1 || (e.key === ' ' && !app)) return;
     input.focus({ preventScroll: true }); onKey(e);
   });
+
+  // ---- copying
+  const toast = el('p', 'copied');
+  toast.setAttribute('role', 'status');
+  root.append(toast);
+  let clip = '';
+  const notice = (text) => { toast.textContent = text; clearTimeout(toast.timer); toast.timer = setTimeout(() => { toast.textContent = ''; }, 2200); };
+  /** Whether the clipboard took it. The middle button and Paste have it either way. */
+  async function copy(text, quiet) {
+    if (!text) return false;
+    clip = text; if (!app && !playing) chrome();
+    try { await navigator.clipboard.writeText(text); } catch { notice('The browser did not allow copying. Paste works in this terminal only'); return false; }
+    const [first, ...more] = text.split('\n');
+    if (!quiet) notice(`Copied ${first}${more.length ? `, and ${more.length} more ${more.length > 1 ? 'lines' : 'line'}` : ''}`);
+    return true;
+  }
+  // clicks in quick succession on one spot: 2 is a word, 3 a line. The browser's own count goes by the settings of the system, but there is none for taps, nor in nless, where a press is not a click
+  const clicks = { n: 0, t: 0, x: 0, y: 0 };
+  const nth = (e) => {
+    const near = e.timeStamp - clicks.t < 500 && Math.hypot(e.clientX - clicks.x, e.clientY - clicks.y) < (e.pointerType === 'touch' ? 24 : 6);
+    Object.assign(clicks, { n: e.pointerType === 'touch' || !e.detail ? (near ? clicks.n + 1 : 1) : e.detail, t: e.timeStamp, x: e.clientX, y: e.clientY });
+    return clicks.n;
+  };
+  /** In the shell: what was dragged over, the word of a double click, the line of a triple one. */
+  function take(e) {
+    const n = nth(e), chosen = getSelection();
+    let range;
+    if (n > 1) {
+      const p = document.caretPositionFromPoint?.(e.clientX, e.clientY), r = p ? undefined : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+      const node = p?.offsetNode ?? r?.startContainer, i = p?.offset ?? r?.startOffset;
+      if (node?.nodeType !== 3 || !past.contains(node)) return false;
+      const text = node.data;
+      let ends;
+      // the offset is the nearest gap between two letters, so the letter may be the one before it
+      if (n === 2) ends = wordAt(text, i) ?? (i ? wordAt(text, i - 1) : undefined);
+      else {
+        const from = text.lastIndexOf('\n', i - 1) + 1, end = text.indexOf('\n', i);
+        ends = [from + (node.parentElement.matches('.sh__line') && text.startsWith('$ ') && !from ? 2 : 0), end < 0 ? text.length : end];
+      }
+      if (!ends || ends[0] >= ends[1]) return false;
+      range = new Range(); range.setStart(node, ends[0]); range.setEnd(node, ends[1]);
+    } else if (!chosen.isCollapsed && past.contains(chosen.anchorNode) && log.contains(chosen.focusNode)) range = chosen.getRangeAt(0).cloneRange();
+    const text = range && (n > 1 ? String(range) : String(chosen));
+    if (!text?.trim()) return false;
+    copy(text).then((done) => { if (!done) { input.blur(); chosen.removeAllRanges(); chosen.addRange(range); } });
+    // marked without being selected, so that the next key goes to the line
+    if (globalThis.CSS?.highlights) CSS.highlights.set('copied', new Highlight(range));
+    chosen.removeAllRanges();
+    if (e.pointerType !== 'touch') input.focus({ preventScroll: true });
+    return true;
+  }
+  /** The word nless shows at a cell of the screen. */
+  const seen = ([x, y]) => {
+    const cells = [];
+    for (const [text, , , , width] of drawn[y] ? JSON.parse(drawn[y]) : []) { const all = [...text]; if (all.length === width) cells.push(...all); else { cells.push(text); for (let i = 1; i < width; i++) cells.push(' '); } }
+    const ends = wordAt(cells, x);
+    // cut off by nless, or perhaps by an edge of the screen
+    return ends && { text: cells.slice(...ends).join(''), cut: cells[ends[1]] === '…' || !ends[0] || ends[1] >= size[0] - 2 };
+  };
+  let under;
+  /** In nless: a double click on a pivoted row opens it, and anywhere else copies the word. */
+  function takeSeen(e) {
+    const n = nth(e), before = under;
+    if (n > 1) clicks.n = 0;
+    const word = under = app.typing() || !where(e)[1] ? undefined : seen(where(e));
+    // (the first row is the menu, and when the first click has changed what is there, it was not this word that was meant)
+    if (n !== 2 || !word || word.text !== before?.text) return;
+    const whole = app.cell();
+    if (whole === null) return;
+    if (!word.cut) { copy(word.text); return; }
+    // the click has put the cursor on the cell, and nless has the whole of it
+    const i = whole.indexOf(word.text);
+    if (i < 0) return;
+    copy(i === whole.lastIndexOf(word.text) ? [...whole].slice(...wordAt([...whole], [...whole.slice(0, i)].length)).join('') : whole);
+  }
+  // what nless itself copies, with y, and says so
+  const copied = (text) => copy(text, true);
+  screen.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+  screen.addEventListener('auxclick', (e) => { if (e.button === 1 && !playing) { e.preventDefault(); paste(clip); input.focus({ preventScroll: true }); } });
 
   // ---- mouse and touch
   const where = (e) => { const b = tui.getBoundingClientRect(); return [Math.max(0, Math.min(size[0] - 1, Math.floor((e.clientX - b.left) / cell[0]))), Math.max(0, Math.min(size[1] - 1, Math.floor((e.clientY - b.top) / cell[1])))]; };
@@ -342,17 +486,20 @@ export function terminal(root) {
     if (playing || !app) { touch = undefined; return; }
     if (touch && !touch.moved) { app.mouse(0, ...where(e)); step(); }
     const tap = touch; touch = undefined;
-    if (app && (!tap || !tap.moved)) { app.mouse(1, ...where(e)); step(); }
+    if (app && (!tap || !tap.moved)) { app.mouse(1, ...where(e)); step(); if (app) takeSeen(e); }
     if (tap && app?.typing()) input.focus({ preventScroll: true });
   });
   tui.addEventListener('pointercancel', () => { touch = undefined; });
   screen.addEventListener('wheel', (e) => { if (!app || playing || e.ctrlKey) return; e.preventDefault(); app.mouse(e.deltaY > 0 ? 5 : 4, ...where(e)); }, { passive: false });
-  screen.addEventListener('click', (e) => { if (playing) { skip(); return; } if (!app && !e.target.closest('button') && !String(getSelection())) input.focus({ preventScroll: true }); });
+  screen.addEventListener('click', (e) => { if (playing) { skip(); return; } if (app || e.target.closest('button') || take(e)) return; if (!String(getSelection())) input.focus({ preventScroll: true }); });
 
   // ---- the row under the screen
   const say = el('p', 'foot__say'), acts = el('div', 'foot__acts');
   say.setAttribute('aria-live', 'polite');
   foot.append(say, acts);
+  const larger = el('button', 'foot__full');
+  larger.type = 'button';
+  foot.append(larger);
   const act = (label, fn, key) => {
     const b = el('button');
     b.type = 'button';
@@ -367,8 +514,32 @@ export function terminal(root) {
     if (app) {
       say.textContent = '';
       acts.replaceChildren(...HINTS.map(([k, what]) => act(what, (e) => { if (!app) return; press(k); if (e.pointerType !== 'touch' || app?.typing()) input.focus({ preventScroll: true }); }, k)));
-    } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = 'The real nless binary runs here as Wasm'; acts.replaceChildren(act(narrow() ? 'Replay' : 'Replay the demo', play)); }
+    } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = lineKeys.normal ? 'vi commands. Press i to type again, or run set -o emacs' : 'The real nless binary runs here as Wasm'; acts.replaceChildren(...(clip ? [act('Paste', (e) => { paste(clip); if (e.pointerType !== 'touch') input.focus({ preventScroll: true }); })] : []), act(narrow() ? 'Replay' : 'Replay the demo', play)); }
   }
+
+  // ---- the whole window. It is not the browser's own full screen, where Escape would leave it and never reach nless or the line
+  const page = document.documentElement;
+  const fit = () => {
+    const v = root.hasAttribute('data-full') ? globalThis.visualViewport : undefined;
+    // above the keyboard of a phone
+    root.style.height = v ? `${v.height}px` : ''; root.style.top = v ? `${v.offsetTop}px` : '';
+  };
+  function enlarge(on, focus = true) {
+    root.toggleAttribute('data-full', on); page.toggleAttribute('data-full', on);
+    // the rest of the page is behind it, for the keyboard too
+    for (let n = root; n !== document.body; n = n.parentElement) for (const s of n.parentElement.children) if (s !== n && s.localName !== 'script') s.inert = on;
+    const label = on ? 'Exit full screen' : 'Full screen';
+    larger.replaceChildren(icon(on ? ICONS.smaller : ICONS.larger), el('span', '', label));
+    larger.setAttribute('aria-label', label); larger.title = `${label} (Alt+Enter)`;
+    fit();
+    if (focus) input.focus({ preventScroll: true });
+  }
+  larger.addEventListener('click', (e) => enlarge(!root.hasAttribute('data-full'), !playing && e.pointerType !== 'touch'));
+  for (const what of ['resize', 'scroll']) globalThis.visualViewport?.addEventListener(what, fit);
+  document.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.key !== 'Enter' || (document.activeElement !== document.body && !root.contains(document.activeElement))) return;
+    e.preventDefault(); enlarge(!root.hasAttribute('data-full'));
+  });
 
   // ---- the demo: the same program, with someone else at the keys
   let round = 0;
@@ -413,7 +584,7 @@ export function terminal(root) {
     round++; turn++; playing = false;
     if (app) close();
     clearInterval(stream); stream = undefined; busy = false;
-    past.textContent = ''; history.length = 0; set('');
+    past.textContent = ''; history.length = 0; back = 0; lineKeys.fresh(); set('');
     ready(); chrome();
     if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
     if (leading) lift(); else lead(from, 350);
@@ -427,23 +598,24 @@ export function terminal(root) {
     if (app || stream || busy || playing) return;
     lift();
     const mine = ++round, on = () => mine === round;
-    playing = true; root.dataset.state = 'demo'; past.textContent = ''; set(''); chrome();
+    playing = true; root.dataset.state = 'demo'; past.textContent = ''; back = 0; lineKeys.fresh(); set(''); chrome();
     try {
       prepare(files);
       await Promise.all([load(), wait(500)]);
       for (const s of DEMO) {
         if (!on()) return;
         if (s.say) caption(s.say);
+        if (s.read) { await wait(s.read); if (!on()) return; }
         if (s.type) {
-          for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait(38 + Math.random() * 45); if (!on()) return; }
-          await wait(420); if (!on()) return;
+          for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
+          await wait(800); if (!on()) return;
           await submit(); if (!on()) return;
           if (!app) throw new Error('nless.wasm');
         }
-        if (s.keys) for (const c of s.keys) { app.key(c); step(); await wait(75); if (!on()) return; }
+        if (s.keys) for (const c of s.keys) { app.key(c); step(); await wait(130); if (!on()) return; }
         if (s.key) { app.key(s.key); step(); }
         if (s.ask !== undefined && app.questions) { await question(app.questions[s.ask], true); if (!on()) return; }
-        if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(260); if (!on()) return; }
+        if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(450); if (!on()) return; }
         if (s.hold) await wait(s.hold);
       }
       if (!on()) return;
@@ -454,6 +626,7 @@ export function terminal(root) {
     playing = false; history.length = 0; ready(); chrome();
   }
 
+  enlarge(false, false);
   measure();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) { ready(); chrome(); } else play();
 }

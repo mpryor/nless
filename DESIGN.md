@@ -86,7 +86,7 @@ components:
 
 # Design System: nless website
 
-**Scope: this file describes the marketing website in `website/` only. It does not govern the terminal app's themes, or the MkDocs documentation site in `docs/`.**
+**Scope: this file describes the marketing website in `website/` only. It does not govern the terminal app's themes. The documentation in `docs/` uses the same colors, typefaces and square corners, laid out for reading: its tokens and rules are in `docs/stylesheets/extra.css`.**
 
 The token source is `website/tokens.css`; component rules are in `website/site.css`, and resets and the container are in `website/base.css`.
 
@@ -138,8 +138,12 @@ Flat: no shadows, gradients or blur. All corners are square. Rules are 1px.
 - **Navigation:** mark and name on the left, four text links on the right, at least 44px tall. No footer.
 - **Install box:** two commands in one ruled box, each with a Copy button at its end, at least 44px tall. The first button is solid green, the second green text. Shown only when the browser can copy; says "Copied" or "Failed" for 1.8 seconds.
 - **Stars:** the GitHub link carries the repository's star count. The page holds a count and asks api.github.com for today's on load, the only request that leaves the site. Phones drop the Compare link to make room.
-- **Demo:** on load the terminal types two commands and works nless for about 20 seconds, with a caption above it (bold, near-black on green, wiped in at each step). At the end the caption grows over the terminal, says "Your turn", and shrinks into the cursor; any key or click ends that at once, and with reduced motion it does not play. The terminal is then a shell with six commands to try (three on a narrow panel) and the bar goes under it. A click, a key or "Skip to the shell" ends it. With reduced motion or data saving on, the page starts at the shell.
+- **Demo:** on load the terminal types three commands and works nless for about 70 seconds, each step long enough to read, with a caption above it (bold, near-black on green, wiped in at each step). At the end the caption grows over the terminal, says "Your turn", and shrinks into the cursor; any key or click ends that at once, and with reduced motion it does not play. The terminal is then a shell with six commands to try (three on a narrow panel) and the bar goes under it. A click, a key or "Skip to the shell" ends it. With reduced motion or data saving on, the page starts at the shell.
 - **Terminal:** `website/term/`. `nless.wasm` is the program itself, built by `scripts/build-web.sh`; `wasi.js` gives it files and a clock, `shell.js` is a small shell over made-up files, `system.js` a made-up machine (processes and connections that agree with each other), `cluster.js` a made-up Kubernetes cluster that reacts to `scale`, `delete` and `rollout`, `logs.js` the log lines, `jq.js` a small jq, `terminal.js` draws it and takes keys, mouse and touch. The nless theme is "nless.dev", in `shell.js`. Tab leaves an empty prompt, so the keyboard is never trapped.
+- **Copying:** a double click copies the word (a pod name whole), in the shell and in nless; a triple click the line; dragging what was dragged over. A notice in black on Logo Green, bottom right, says what was copied. The middle button and a Paste button put it on the line.
+- **Line keys:** `term/vi.js`, on by default and remembered; `set -o emacs` turns them off. In vi's command mode the cursor is `ground-warn` and the row under the screen says how to type again.
+- **Full screen:** the last button of the row under the screen, and Alt+Enter. The terminal fills the window; it is not the browser's full screen, where Escape would leave it before nless or vi saw the key.
+- **The agent pane:** a question has the person icon and "You" on a `ground-3` block; an answer has the spark icon and "Agent" in green, on the pane itself, with the requests it made in small code. On a phone the icons stand alone, and the requests go once the answer is there, so that the question stays in view.
 - **Without JavaScript** the panel shows a few lines of the log as text.
 - **Facts:** a bold label over a few words, with a hairline before each column.
 - **Focus:** a 2px outline that appears at once: yellow on the page, the terminal shows it as a green border.

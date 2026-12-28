@@ -2,7 +2,7 @@
 
 nless stores configuration and history files in `~/.config/nless/`.
 
-## Directory Structure
+## Directory structure
 
 ```
 ~/.config/nless/
@@ -10,7 +10,7 @@ nless stores configuration and history files in `~/.config/nless/`.
 ├── history.json         # Input history (managed automatically)
 ├── sessions/            # Saved sessions (managed via S menu)
 ├── views/               # Saved views (managed via v menu)
-├── log_formats.json     # Custom log format patterns for P auto-detection
+├── log_formats.json     # Log formats you saved in the D prompt
 ├── themes/              # Custom theme files
 │   └── my-theme.json
 └── keymaps/             # Custom keymap files
@@ -19,7 +19,7 @@ nless stores configuration and history files in `~/.config/nless/`.
 
 All files are created automatically on first use. If a file is missing or contains invalid JSON, nless falls back to defaults.
 
-## Config File
+## Config file
 
 **Location:** `~/.config/nless/config.json`
 
@@ -29,8 +29,8 @@ All files are created automatically on first use. If a file is missing or contai
 | `theme` | `string` | `"default"` | Color theme name (built-in or custom) |
 | `keymap` | `string` | `"vim"` | Keymap preset name (built-in or custom) |
 | `status_format` | `string` | `"{sort} \| {filter} \| {search} \| {position} \| {unique}{time_window}{skipped}{pipe}{tailing}{loading}{behind}"` | Status bar format string |
-| `max_lines` | `number` | none | Keep only the newest N lines of each input (`:set max-lines`); see [Memory](keybindings.md#memory) |
-| `max_memory_mb` | `number` | none | Keep nless to about this many megabytes, dropping the oldest lines as new ones come (`:set max-memory`); see [Memory](keybindings.md#memory) |
+| `max_lines` | `number` | none | Keep only the newest N lines of each input (`:set max-lines`); see [Memory](memory.md) |
+| `max_memory_mb` | `number` | none | Keep nless to about this many megabytes, dropping the oldest lines as new ones come (`:set max-memory`); see [Memory](memory.md) |
 | `at_limit` | `string` | `"drop"` | What a full limit does: `"drop"` lets the oldest lines go, `"pause"` stops reading and drops none, `"disconnect"` closes the input there and keeps what was read (`:set at-limit`) |
 
 Example:
@@ -56,11 +56,11 @@ nless ships with 10 built-in color themes and supports custom themes. There are 
     ```
     The CLI flag overrides the saved config, so you can try a theme without changing your default.
 
-2. **Interactive selector** — press `T` inside the app to pick a theme. Your selection is saved to config automatically.
+2. **In the app:** press `T` and pick a theme. The choice is saved.
 
-3. **Config file** — set `"theme"` in `~/.config/nless/config.json`.
+3. **Config file:** set `"theme"` in `~/.config/nless/config.json`.
 
-### Built-in Themes
+### Built-in themes
 
 | Theme | Description |
 |-------|-------------|
@@ -75,7 +75,7 @@ nless ships with 10 built-in color themes and supports custom themes. There are 
 | `catppuccin-mocha` | Dark mode with pastels |
 | `catppuccin-latte` | Light mode with pastels |
 
-### Custom Themes
+### Custom themes
 
 Create a JSON file in `~/.config/nless/themes/` to define your own theme:
 
@@ -101,7 +101,7 @@ mkdir -p ~/.config/nless/themes
 
 Only `"name"` is required. Omitted color slots inherit from the default theme. Custom themes appear in the `T` selector immediately.
 
-### Color Slots Reference
+### Color slots reference
 
 | Slot | Controls |
 |------|----------|
@@ -138,19 +138,19 @@ nless ships with 3 built-in keymap presets and supports custom keymaps. There ar
     nless -k emacs file.csv
     ```
 
-2. **Interactive selector** — press `K` inside the app to pick a keymap. Your selection is saved to config automatically.
+2. **In the app:** press `K` and pick a keymap. The choice is saved.
 
-3. **Config file** — set `"keymap"` in `~/.config/nless/config.json`.
+3. **Config file:** set `"keymap"` in `~/.config/nless/config.json`.
 
-### Built-in Keymaps
+### Built-in keymaps
 
 | Keymap | Description |
 |--------|-------------|
-| `vim` | Vi-like keybindings (default) — `h`/`j`/`k`/`l` navigation, `/` search, `f` filter |
-| `less` | Matches less(1) conventions — `space` pages down, `b` pages up, `h` opens help |
-| `emacs` | Ctrl/Alt-based — `ctrl+n`/`ctrl+p` navigation, `ctrl+s` search, `alt+f` filter |
+| `vim` | The default, as in vi: `h`/`j`/`k`/`l` navigation, `/` search, `f` filter |
+| `less` | As in less(1): `space` pages down, `b` pages up, `h` opens help |
+| `emacs` | With Ctrl and Alt: `ctrl+n`/`ctrl+p` navigation, `ctrl+s` search, `alt+f` filter |
 
-### Custom Keymaps
+### Custom keymaps
 
 Create a JSON file in `~/.config/nless/keymaps/` to define your own keymap:
 
@@ -171,11 +171,11 @@ mkdir -p ~/.config/nless/keymaps
 }
 ```
 
-- **`name`** — required, appears in the `K` selector
-- **`extends`** — base preset to inherit from (`vim`, `less`, or `emacs`). Defaults to `vim`. You only need to specify the bindings you want to change.
-- **`bindings`** — maps binding IDs to key strings. Use commas to bind multiple keys: `"space,f"`.
+- **`name`**: required, appears in the `K` selector
+- **`extends`**: base preset to inherit from (`vim`, `less`, or `emacs`). Defaults to `vim`. You only need to specify the bindings you want to change.
+- **`bindings`**: maps binding IDs to key strings. Use commas to bind multiple keys: `"space,f"`.
 
-### Binding IDs Reference
+### Binding IDs reference
 
 #### Navigation
 
@@ -192,7 +192,7 @@ mkdir -p ~/.config/nless/keymaps
 | `table.scroll_to_beginning` | `0` | Jump to first column |
 | `table.scroll_to_end` | `$` | Jump to last column |
 
-#### Searching & Filtering
+#### Searching and filtering { #searching-filtering }
 
 | ID | Default (vim) | Action |
 |----|---------------|--------|
@@ -210,7 +210,7 @@ mkdir -p ~/.config/nless/keymaps
 | `app.search_to_filter` | `&` | Apply search as filter |
 | `app.time_window` | `@` | Time window filter |
 
-#### Columns & Data
+#### Columns and data { #columns-data }
 
 | ID | Default (vim) | Action |
 |----|---------------|--------|
@@ -232,7 +232,7 @@ mkdir -p ~/.config/nless/keymaps
 | `app.toggle_header` | `^` | First line: header or row |
 | `app.json_header` | `J` | Extract JSON key |
 
-#### Buffers & Groups
+#### Buffers and groups { #buffers-groups }
 
 | ID | Default (vim) | Action |
 |----|---------------|--------|
@@ -247,7 +247,7 @@ mkdir -p ~/.config/nless/keymaps
 | `app.rename_group` | `R` | Rename group |
 | `app.open_file` | `O` | Open file |
 
-#### Output & Misc
+#### Output and misc { #output-misc }
 
 | ID | Default (vim) | Action |
 |----|---------------|--------|
@@ -263,7 +263,7 @@ mkdir -p ~/.config/nless/keymaps
 
 ---
 
-## Status Bar Format
+## Status bar format
 
 The status bar format can be customized using a format string with named variables in `~/.config/nless/config.json`:
 
@@ -307,7 +307,7 @@ Rich markup is supported. Use theme color variables inside markup tags to get co
 
 ---
 
-## Custom Log Formats
+## Custom log formats
 
 **Location:** `~/.config/nless/log_formats.json`
 
@@ -319,11 +319,11 @@ A format is not applied on load when the lines read better as a table: they have
 
 There are three ways to add custom log formats:
 
-1. **From within nless** — press `D`, enter a regex with named capture groups, and when prompted, enter a name to save it. The format is saved automatically.
+1. **In nless:** press `D`, enter a regex with named capture groups, and when prompted, enter a name to save it. The format is saved automatically.
 
-2. **From a guessed format** — press `D`, choose **Auto-detected**, enter a name, then rename the columns or keep the names nless made up.
+2. **From a guessed format:** press `D`, choose **Auto-detected**, enter a name, then rename the columns or keep the names nless made up.
 
-3. **Edit the file directly** — create or edit `~/.config/nless/log_formats.json`:
+3. **In the file:** create or edit `~/.config/nless/log_formats.json`:
 
 ```json title="~/.config/nless/log_formats.json"
 [
@@ -385,9 +385,9 @@ The HAProxy formats match with or without a syslog prefix in front, and keep its
 
 **Location:** `~/.config/nless/sessions/`
 
-Sessions capture your full workspace state — all buffer groups, their filters, sort order, column visibility, highlights, delimiter, time windows, and more — so you can pick up exactly where you left off. Each session is stored as an individual JSON file (e.g. `my-session.json`). Sessions are tied to a data source — when you reopen the same file, nless can auto-restore the matching session.
+A session holds everything that is open: all buffer groups with their filters, sort order, visible columns, highlights, delimiter and time windows. Each session is stored as an individual JSON file (e.g. `my-session.json`). A session belongs to a data source: when you open the same file again, nless offers to restore it.
 
-**Managed via the `S` menu** — save, load, or delete sessions interactively. You don't need to edit these files manually.
+Press `S` to save, load or delete sessions. The files need no editing by hand.
 
 When you open a file that matches a saved session's data source, nless prompts you to restore it automatically.
 
@@ -418,11 +418,11 @@ nless -S my-session file.csv
 
 **Location:** `~/.config/nless/views/`
 
-Views capture a **single buffer's analysis settings** — filters, sort order, column visibility, highlights, computed columns, and more — as a reusable template. Unlike sessions, views are **not tied to a specific data source**. You can save a view while analyzing one file and apply it to a completely different dataset.
+A view holds the settings of one buffer: its filters, sort order, visible columns, highlights and computed columns. It is not tied to a data source, so a view saved on one file can be used on any other.
 
 This makes views ideal for reusable analysis patterns: "show me only errors sorted by timestamp", "hide all columns except name and status", etc.
 
-**Managed via the `v` menu** — save, load, rename, or delete views interactively.
+Press `v` to save, load, rename or delete views.
 
 Each view stores:
 
@@ -435,21 +435,21 @@ Each view stores:
 
 Views are sorted by most recently updated first.
 
-**Undo:** When you load a view, nless snapshots the buffer's current state. Select **Undo last view** from the `v` menu to restore it — including any data that was compacted by the view's filters.
+**Undo:** When you load a view, nless snapshots the buffer's current state. Select **Undo last view** from the `v` menu to restore it, with any data that was compacted by the view's filters.
 
-### Sessions vs. Views
+### Sessions vs. views
 
 | | Sessions (`S`) | Views (`v`) |
 |---|---|---|
 | **Scope** | Entire workspace (all buffer groups) | Single buffer |
 | **Data source** | Tied to a specific file or command | Portable across any data |
-| **Auto-restore** | Prompted when reopening a matching file | Never — always manual |
+| **Auto-restore** | Prompted when reopening a matching file | Never, always by hand |
 | **Use case** | "Pick up where I left off on this file" | "Apply this analysis pattern to any data" |
-| **Undo** | No | Yes — restores previous buffer state |
+| **Undo** | No | Yes, back to the state before |
 
 ---
 
-## Update Notifications
+## Update notifications
 
 nless checks for new versions on crates.io in the background when the app starts. If a newer version is available, a non-blocking toast notification names it. Upgrade the way you installed nless: `brew upgrade nless`, or `cargo install nless` again.
 
@@ -462,8 +462,8 @@ If you installed the `nothing-less` package from PyPI, with pipx or pip, the not
 
 ---
 
-## History File
+## History file
 
 **Location:** `~/.config/nless/history.json`
 
-Stores command input history (search terms, filter values, etc.) across sessions. This file is managed automatically — you don't need to edit it manually.
+Stores command input history (search terms, filter values, etc.) across sessions. nless keeps this file itself.

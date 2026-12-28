@@ -89,6 +89,8 @@ export function wasi({ args, env, files, stdin, ttyIn, ttyOut, write }) {
     path_open: (dir, _, p, plen, oflags, rights, __, flags, at) => {
       const path = full(dir, str(p, plen)), create = oflags & 1, trunc = oflags & 8;
       if (files.isDir(path)) { fds.push({ kind: DIR, path }); u32(at, fds.length - 1); return OK; }
+      // the terminal itself, which nless writes to when it copies
+      if (path === '/dev/tty' && !(rights & 2n)) { fds.push({ kind: CHARS, out: 'tty' }); u32(at, fds.length - 1); return OK; }
       if (oflags & 2) return files.has(path) ? NOTDIR : NOENT;
       if (files.has(path) && create && oflags & 4) return EXIST;
       if (!files.has(path)) { if (!create || path.startsWith('/dev/')) return NOENT; files.put(path, ''); }

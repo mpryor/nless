@@ -1,4 +1,4 @@
-# Supported Formats
+# Supported formats
 
 nless works out how to split your data when it opens it. Press `D` to see every way it can split the lines, with a preview, and to choose another. On the command line, `-d` chooses one.
 
@@ -37,11 +37,11 @@ nless knows 22 log formats:
 
 [Built-in formats](configuration.md#built-in-formats) has an example line of each.
 
-The pod, container or time that `stern`, `kubectl logs --prefix`, `docker compose logs` and CRI log files put in front of a line gets columns of its own. See [Logs behind a prefix](tutorials.md#logs-behind-a-prefix).
+The pod, container or time that `stern`, `kubectl logs --prefix`, `docker compose logs` and CRI log files put in front of a line gets columns of its own. See [Logs behind a prefix](tutorials/log-formats.md#logs-behind-a-prefix).
 
 ## Anything else
 
-- **A regex**: type one with named groups, such as `(?P<level>\w+): (?P<message>.*)`, in `D` or after `-d`. Each group is a column, and you can [save it as a format](tutorials.md#saving-custom-log-formats) that nless detects from then on.
+- **A regex**: type one with named groups, such as `(?P<level>\w+): (?P<message>.*)`, in `D` or after `-d`. Each group is a column, and you can [save it as a format](tutorials/log-formats.md#saving-custom-log-formats) that nless detects from then on.
 - **A column inside a column**: `d` splits one column by JSON, key=value, a log format, a regex or any text.
 - **Plain text**: `--raw` shows the lines as they are.
 

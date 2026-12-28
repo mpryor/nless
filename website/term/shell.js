@@ -30,9 +30,11 @@ cluster    kubectl get, describe, logs, top, scale, delete, rollout, set image
 agent      Add --listen to nless, and an agent can work in it. The one here is scripted,
            what it asks of nless is not
 
-Tab completes, the up arrow brings back a command, Ctrl+C stops one.`;
+Tab completes, the up arrow brings back a command, Ctrl+C stops one.
+The line has vi keys: Escape, then for example 0, cw or k. set -o emacs turns them off.
+Double-click a word to copy it, here and in nless. The middle button pastes it.`;
 const TOOLS = ['cat', 'cut', 'du', 'grep', 'head', 'jq', 'kubectl', 'ls', 'sort', 'tail', 'uniq', 'wc'];
-export const COMMANDS = [...TOOLS, ...Object.keys(SYSTEM), 'clear', 'help', 'nless'].sort();
+export const COMMANDS = [...TOOLS, ...Object.keys(SYSTEM), 'clear', 'help', 'nless', 'set'].sort();
 // Commands people will try, and why they are not here
 const ABSENT = { cd: 'every file is already here. "ls" lists them, and "ls logs" the logs', less: 'that is what nless is for', more: 'that is what nless is for', top: 'not here, but "ps aux --sort=-%cpu" is, and "kubectl top pods"', htop: 'not here, but "ps aux --sort=-%cpu" is', vim: 'there is no editor here', vi: 'there is no editor here', nano: 'there is no editor here', awk: 'not here. "cut" and "jq" are, or let nless make the columns', sed: 'not here', watch: 'not here, but "kubectl get pods -w | nless" is', exit: 'this one stays open', rm: 'the files of this page stay', curl: 'nothing here reaches a network', ssh: 'nothing here reaches a network', helm: 'not here, but kubectl is', claude: 'not here. For a scripted agent: kubectl get pods | nless --listen' };
 

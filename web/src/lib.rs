@@ -448,6 +448,22 @@ pub extern "C" fn typing() -> u32 {
     with(|r| (r.app.prompt.is_some() || r.app.select.is_some()) as u32).unwrap_or(0)
 }
 
+/// The whole of the cell that the cursor is on, which the screen may show only a
+/// part of. Nothing when a double click on it does something else: a row of a
+/// pivot opens, and a prompt or a list is in front of the table.
+#[unsafe(no_mangle)]
+pub extern "C" fn cell() -> *const u8 {
+    with(|r| {
+        let app = &r.app;
+        let taken = app.prompt.is_some() || app.select.is_some();
+        let pivot = app.cur_tab().and_then(|t| t.buf.as_ref()).is_none_or(|b| !b.unique.is_empty());
+        let cell = if taken || pivot { None } else { app.cell_at_cursor() };
+        r.out = serde_json::to_string(&cell).unwrap_or_default();
+        r.out.as_ptr()
+    })
+    .unwrap_or(std::ptr::null())
+}
+
 /// memory.rs asks mimalloc for its free pages back; the allocator here has none to give.
 #[unsafe(no_mangle)]
 pub extern "C" fn mi_collect(_force: bool) {}
