@@ -33,8 +33,8 @@ None. nless is a self-contained program for Linux and macOS, on x86-64 and ARM. 
 === "source"
 
     ```bash
-    git clone https://github.com/mpryor/nothing-less
-    cargo install --locked --path nothing-less
+    git clone https://github.com/mpryor/nless
+    cargo install --locked --path nless
     ```
 
 ## Usage

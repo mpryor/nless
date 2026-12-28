@@ -1,8 +1,8 @@
 site_name: nless
-site_url: https://mpryor.github.io/nothing-less/
+site_url: https://mpryor.github.io/nless/
 site_description: A TUI pager for exploring and analyzing tabular data with vi-like keybindings
-repo_url: https://github.com/mpryor/nothing-less
-repo_name: mpryor/nothing-less
+repo_url: https://github.com/mpryor/nless
+repo_name: mpryor/nless
 
 theme:
   name: material

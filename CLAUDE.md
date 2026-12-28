@@ -108,7 +108,7 @@ The GitHub repo tracks all planned work:
 
 - **Project board**: [nless Roadmap](https://github.com/users/mpryor/projects/2) (linked to this repo)
 - **Issues**: All feature requests and bugs are tracked as GitHub issues with labels (`priority: critical/high/medium/low`, `area: *`)
-- **Milestones**: Issues are organized into release milestones (check via `gh api repos/mpryor/nothing-less/milestones`)
+- **Milestones**: Issues are organized into release milestones (check via `gh api repos/mpryor/nless/milestones`)
 
 ### "What's next?" workflow
 
@@ -116,7 +116,7 @@ When asked "what's next?", follow this process:
 
 1. Run `gh project item-list 2 --owner mpryor --format json` to check the project board for items marked "In Progress"
 2. If something is in progress, resume that work
-3. If nothing is in progress, find the current milestone via `gh api repos/mpryor/nothing-less/milestones --jq '.[] | select(.open_issues > 0) | {title, open_issues}' | head -5`
+3. If nothing is in progress, find the current milestone via `gh api repos/mpryor/nless/milestones --jq '.[] | select(.open_issues > 0) | {title, open_issues}' | head -5`
 4. List issues in that milestone sorted by priority: `gh issue list --milestone "<milestone>" --label "priority: critical" --state open` (then high, medium, low)
 5. Pick the highest priority open issue that has no unresolved dependencies
 6. Move it to "In Progress" on the project board and begin work

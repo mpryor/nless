@@ -6,8 +6,8 @@
 
 <p align="center">
   <a href="https://pypi.org/project/nothing-less/"><img src="https://img.shields.io/pypi/v/nothing-less" alt="PyPI"></a>
-  <a href="https://github.com/mpryor/nothing-less/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://github.com/mpryor/nothing-less/actions/workflows/ci.yml"><img src="https://github.com/mpryor/nothing-less/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/mpryor/nless/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://github.com/mpryor/nless/actions/workflows/ci.yml"><img src="https://github.com/mpryor/nless/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 **nless** is a TUI pager for exploring and analyzing tabular data with vi-like keybindings. Pipe in anything and nless infers the structure so you can filter, sort, pivot, and reshape without config. Works with CSV, TSV, JSON, logs, and any delimited output, whether it is a file or a stream that is still arriving.

@@ -8,4 +8,4 @@ pip install nless
 pipx install nless
 ```
 
-This installs the `nless` command. See the [nothing-less repo](https://github.com/mpryor/nothing-less) for full documentation.
+This installs the `nless` command. See the [nless repo](https://github.com/mpryor/nless) for full documentation.

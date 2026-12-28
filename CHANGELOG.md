@@ -454,7 +454,7 @@ sessions, views and recipes are the same as before.
 - **Pivot focused view** — pivoting now hides non-key columns for a cleaner summary; columns reappear automatically when new data streams in
 - **Exclude filters** — press `e`/`E` to exclude rows matching a value (inverse of `f`/`F`)
 - **Reset highlights** — press `x` to clear new-line highlighting after reviewing streamed data
-- **Documentation site** — full docs at [mpryor.github.io/nothing-less](https://mpryor.github.io/nothing-less/)
+- **Documentation site** — full docs at [mpryor.github.io/nless](https://mpryor.github.io/nless/)
 
 ## 1.0.1 (2026-03-04)
 
