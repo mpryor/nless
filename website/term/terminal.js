@@ -299,7 +299,7 @@ export function terminal(root) {
     if (app) {
       say.textContent = '';
       acts.replaceChildren(...HINTS.map(([k, what]) => act(what, (e) => { if (!app) return; press(k); if (e.pointerType !== 'touch' || app?.typing()) input.focus({ preventScroll: true }); }, k)));
-    } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = 'Runs in this page. What you type stays here.'; acts.replaceChildren(act('Replay the demo', play)); }
+    } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = 'The real nless binary runs here as Wasm'; acts.replaceChildren(act('Replay the demo', play)); }
   }
 
   // ---- the demo: the same program, with someone else at the keys
