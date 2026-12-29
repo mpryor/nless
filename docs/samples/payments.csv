@@ -1,0 +1,14 @@
+id,region,customer,amount,status
+1,west,acme,120.50,paid
+2,east,globex,80.00,paid
+3,west,initech,"1,200.00",paid
+4,east,acme,45.25,refunded
+5,north,umbrella,n/a,paid
+6,west,globex,300.00,paid
+7,east,initech,99.90,paid
+8,north,acme,60.10,paid
+9,west,umbrella,0.10,paid
+10,east,globex,0.20,paid
+11,north,initech,$75,paid
+12,west,acme,210.00,refunded
+-- exported 2026-03-01 by billing --

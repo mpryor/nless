@@ -63,9 +63,14 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .sh__past > div, .sh__now { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sh__ps { color: var(--color-ground-signal); }
 .sh__line { color: var(--color-on-ground); font-weight: 700; } .sh__past { color: var(--color-on-ground-2); } .sh__say { color: var(--color-on-ground); } .sh__quiet { color: var(--color-on-ground-muted); } .sh__err { color: var(--color-ground-warn); }
+::highlight(copied) { background: var(--color-ground-signal); color: var(--color-accent-ink); }
 .sh__caret { box-shadow: inset 0 0 0 1px var(--color-on-ground-muted); }
 .stage:has(textarea:focus) .sh__caret, [data-state="demo"] .sh__caret { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; }
+/* vi commands: the cursor is on a letter, not between two */
+.stage:has(textarea:focus) .sh__now--normal .sh__caret { background: var(--color-ground-warn); }
 .sh__past > .sh__ideas { margin-block: var(--space-xs) var(--space-sm); white-space: normal; }
+/* two taps copy a word, and do not zoom */
+.sh { touch-action: manipulation; }
 .sh { container-type: inline-size; }
 @container (min-width: 62rem) { .sh__past > .sh__ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-lg); } .sh__past > .sh__ideas button:nth-last-child(2) { border-bottom: 1px solid var(--color-ground-rule); } }
 @container (max-width: 61.99rem) { .sh__ideas button:nth-child(n+4) { display: none; } .sh__ideas button:nth-child(3) { border-bottom: 1px solid var(--color-ground-rule); } }
@@ -84,10 +89,19 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .agent { display: flex; flex-direction: column; min-height: 0; height: 11.5rem; border-top: 1px solid var(--color-ground-rule); background: var(--color-ground-2); color: var(--color-on-ground); line-height: 1.4; font-size: 1rem; }
 .agent[hidden] { display: none; }
 .agent__log { flex: 1; min-height: 0; overflow: hidden auto; padding: var(--space-sm) var(--space-md); scrollbar-width: thin; scrollbar-color: var(--color-ground-rule) transparent; }
-.agent__log > div { white-space: pre-line; overflow-wrap: anywhere; }
-.agent__q { min-height: 1.4em; font-weight: 700; color: var(--color-ground-signal); }
+.agent__log { display: flex; flex-direction: column; gap: var(--space-md); }
+/* Who says it: a person on a filled block, the agent on the pane itself with the green of its tabs */
+.agent__msg { flex: none; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: var(--space-sm); }
+.agent__msg > svg { margin-top: 0.1em; }
+.agent__msg--you { padding: var(--space-sm); margin-inline: calc(-1 * var(--space-xs)); background: var(--color-ground-3); }
+.agent__msg--you > svg { color: var(--color-on-ground-2); }
+.agent__msg--agent { padding-inline: 4px; }
+.agent__msg--agent > svg, .agent__msg--agent .agent__who { color: var(--color-ground-signal); }
+.agent__who { display: block; font-weight: 700; }
+.agent__body > div { white-space: pre-line; overflow-wrap: anywhere; }
+.agent__q { min-height: 1.4em; }
+.agent__call + .agent__said { margin-top: var(--space-xs); }
 .agent__log > .agent__first { display: none; color: var(--color-on-ground-muted); }
-.agent__log > div:not(.agent__first) + .agent__q { margin-top: var(--space-md); }
 .agent__call { font-family: var(--font-code); font-size: 0.82em; line-height: 1.7; color: var(--color-on-ground-muted); }
 .agent__err { color: var(--color-ground-warn); }
 .agent__asks button { display: block; width: 100%; min-height: 44px; padding: 0 var(--space-md); border: 0; border-top: 1px solid var(--color-ground-rule); background: transparent; color: var(--color-on-ground); text-align: left; cursor: pointer; }
@@ -112,6 +126,15 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .foot__say { color: var(--color-on-ground); line-height: 1.2; }
 [data-state="shell"] .foot__say { color: var(--color-on-ground-muted); }
 .foot__say:empty { display: none; }
+.foot__full { display: inline-flex; align-items: center; gap: var(--space-xs); margin-left: auto; }
+.foot__acts { margin-left: auto; } [data-state="nless"] .foot__acts { margin-left: 0; }
+.foot__acts + .foot__full { margin-left: 0; } [data-state="nless"] .foot__full { margin-left: auto; }
+/* What was copied, over the last row of the terminal */
+.copied { position: absolute; right: var(--space-sm); bottom: calc(48px + var(--space-sm)); z-index: var(--z-base); max-width: calc(100% - 2 * var(--space-sm)); margin: 0; padding: var(--space-xs) var(--space-sm); overflow: hidden; background: var(--color-accent); color: var(--color-accent-ink); font-size: 1rem; font-weight: 700; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.copied:empty { padding: 0; }
+/* The whole window */
+html[data-full] { overflow: hidden; }
+.stage[data-full] { position: fixed; inset: 0 0 auto; z-index: var(--z-modal); height: 100dvh; min-height: 0; border: 0; }
 /* The hand-over after the demo: the caption grows over the terminal and shrinks into the cursor */
 .turn { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-accent); color: var(--color-accent-ink); cursor: text; }
 .turn__say { margin: 0; font-family: var(--font-display); font-stretch: 82%; font-weight: 700; font-size: clamp(3.5rem, 13cqi, 11rem); line-height: 1; white-space: nowrap; }
@@ -162,6 +185,9 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
   .install li { min-height: 44px; } .install code { padding-left: var(--space-sm); font-size: 1rem; } .install button { padding: 0 var(--space-sm); }
   .stage { flex: none; height: clamp(22rem, 100svh - 13rem, 36rem); min-height: 0; }
   [data-state="nless"].stage:has(> .agent:not([hidden])) { height: clamp(30rem, 100svh - 5rem, 40rem); }
+  .stage.stage[data-full] { flex: none; height: 100dvh; }
+  .agent__msg:has(.agent__said) .agent__call { display: none; } .agent__call + .agent__said { margin-top: 0; }
+  .agent__who { display: none; } .agent__log { gap: var(--space-xs); } .agent__msg--you { padding-block: var(--space-2xs); }
   .agent { height: 9rem; font-size: 0.9375rem; } [data-state="demo"] .agent { height: 7rem; }
   .agent__log { padding: var(--space-xs); } .agent__asks button { padding: 0 var(--space-sm); }
   .term { --row: 1.125rem; padding: var(--space-xs); }
@@ -169,6 +195,8 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
   .sh__ideas button { padding: 0; } .sh__ideas code { min-width: 0; } .sh__ideas span { display: none; }
   .foot { min-height: 44px; gap: var(--space-xs); padding-left: var(--space-xs); font-size: var(--text-sm); }
   .foot button { min-height: 44px; padding: 0 0.55rem; }
+  .foot__full span, [data-state="demo"] .foot__full { display: none; }
+  .copied { bottom: calc(44px + var(--space-xs)); right: var(--space-xs); }
   [data-state="demo"] .foot__say { padding-inline: var(--space-xs); font-size: 1rem; }
   [data-state="nless"] .foot__acts { flex: 1; justify-content: space-between; }
   .facts { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-lg); }

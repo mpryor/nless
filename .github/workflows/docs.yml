@@ -24,9 +24,10 @@ jobs:
         with:
           python-version: "3.13"
 
-      - run: pip install mkdocs-material
+      # overrides/ replaces some of the theme's templates: try a new version locally first
+      - run: pip install mkdocs-material==9.8.3
 
-      - run: mkdocs build
+      - run: mkdocs build --strict
 
       - uses: actions/upload-pages-artifact@v3
         with:

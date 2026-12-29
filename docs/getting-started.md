@@ -1,182 +1,81 @@
-# Getting Started
+# Getting started
 
-## Dependencies
+## Install { #installation }
 
-None. nless is a self-contained program for Linux and macOS, on x86-64 and ARM. [Homebrew](https://brew.sh/) and pipx only download it, and `cargo` builds it.
+nless is one program with no dependencies, for Linux and macOS on x86-64 and ARM. To try it without installing, open [nless.dev](https://nless.dev/).
 
-## Installation
+```bash
+brew install nless
+```
 
-=== "brew"
+[Install](install.md) has the other ways, with cargo, from source or with pipx, and how to upgrade.
+
+## Open something { #usage }
+
+=== "A command"
 
     ```bash
-    brew install nless
+    kubectl get pods -w | nless
     ```
 
-=== "cargo"
+=== "A file"
 
     ```bash
-    cargo install nless
+    nless data.csv
     ```
 
-=== "source"
+=== "Standard input"
 
     ```bash
-    git clone https://github.com/mpryor/nless
-    cargo install --locked --path nless
+    nless < access.log
     ```
 
-=== "pipx"
+nless works out how the lines are split and shows them as a table. These keys are enough to start with:
 
-    ```bash
-    pipx install nothing-less
-    ```
+| Key | What it does |
+|-----|--------------|
+| `h` `j` `k` `l` | Move between cells |
+| `c` | Jump to a column by name |
+| `/` | Search |
+| `f` | Filter the current column. The result opens in a new tab |
+| `s` | Sort by the current column |
+| `U` | Group by the current column and count |
+| `D` | Split the lines another way |
+| `q` | Close the tab, or quit when it is the last |
+| `?` | Look up any other key |
 
-    The `nothing-less` package on PyPI is from when nless was a Python app. It installs the same program as the others, and is supported temporarily while people migrate to Homebrew or cargo.
+[Keys](keybindings.md) has all of them.
 
-## Usage
+## Start with a view in place { #cli-arguments }
 
-Pipe the output of a command to nless:
-
-```bash
-kubectl get pods -w | nless
-```
-
-Read a file directly:
-
-```bash
-nless data.csv
-```
-
-Redirect a file into nless:
+What you do with keys can also be given as options, so a command you type often opens the way you want it:
 
 ```bash
-nless < access.log
-```
-
-Once data is loaded, press `?` to view all keybindings.
-
-## CLI Arguments
-
-| Argument | Short | Description |
-|----------|-------|-------------|
-| `filename` | | File to read input from (defaults to stdin) |
-| `--version` | | Show version and exit |
-| `--delimiter` | `-d` | Delimiter to use for splitting fields |
-| `--filters` | `-f` | Initial filter(s), format: `column=value` or `any=value`. Can be repeated. |
-| `--exclude-filters` | `-x` | Initial exclude filter(s), same format as `-f`. Can be repeated. |
-| `--unique` | `-u` | Initial unique key(s). Can be repeated. |
-| `--sort-by` | `-s` | Column to sort by initially, format: `column=asc` or `column=desc` |
-| `--theme` | `-t` | Color theme to use (e.g. `dracula`, `nord`, `monokai`) |
-| `--keymap` | `-k` | Keymap preset to use (e.g. `vim`, `less`, `emacs`) |
-| `--tail` | | Start in tail mode (cursor follows new data) |
-| `--max-lines` | | Keep only the newest N lines of each input (`100000`, `100k`, `2m`), for a stream that never ends; the status bar counts the lines dropped. `0` turns a saved limit off for this run. See [Memory](keybindings.md#memory) |
-| `--max-memory` | | Keep nless to about this much memory (`500mb`, `2gb`): the oldest lines are dropped as new ones come, as many as it takes. `0` turns a saved limit off for this run. See [Memory](keybindings.md#memory) |
-| `--at-limit` | | What a full limit does: `drop` lets the oldest lines go (as it is without the flag), `pause` stops reading there and drops none, `disconnect` closes the input there, so that its writer is not left waiting. See [Memory](keybindings.md#memory) |
-| `--time-window` | `-w` | Show only rows within a time window (e.g. `5m`, `1h`, `30s`). Append `+` for rolling (e.g. `5m+`). Prefix with column name to filter by parsed timestamps (e.g. `timestamp 5m`) |
-| `--format-timestamp` | `-F` | Convert a timestamp column's format: `colname -> format` (e.g. `timestamp -> relative`, `ts -> epoch`, `ts -> UTC>US/Eastern %H:%M:%S`) |
-| `--columns` | `-c` | Regex to filter visible columns on startup (e.g. `name\|status`) |
-| `--raw` | | Start in raw pager mode (no delimiter parsing) |
-| `--header` | | The first line names the columns, whatever it looks like |
-| `--no-header` | | The first line is a row: the columns are numbered `col1`, `col2`, … |
-| `--table` | | Of an output that holds several tables (`kubectl get all`), the one to read: the buffer shown first, or with `--no-tui` the table written. Counted from `1` |
-| `--no-tui` | | Skip the TUI — apply transforms and write to stdout |
-| `--tui` | | Force TUI mode even when stdout is piped with transforms |
-| `--output-format` | `-o` | Output format for pipe/batch output: `csv` (default), `tsv`, `json`, `raw`, `markdown`, `html` |
-| `--replay` | | Rebuild a view from a [recipe](keybindings.md#recipes) exported with `:recipe`, check it, and write the table to stdout. Takes the input file after it, `-` for stdin, or nothing to use the file the recipe was exported from |
-| `--session` | `-S` | Load a saved session by name |
-| `--merge` | `-m` | Merge multiple files into a single view with a `_source` column |
-
-Column names given with `-f`, `-x`, `-u` and `-s` match whatever their case: `-u namespace` finds `NAMESPACE`. An exact match wins; a name that fits no column, or several that differ only in case, is reported.
-
-### Examples
-
-Start with a specific delimiter:
-
-```bash
-nless -d ',' data.txt
-```
-
-Pre-filter data on load:
-
-```bash
-nless -f 'status=Running' -f 'namespace=default' pods.txt
-```
-
-Exclude rows matching a pattern:
-
-```bash
-nless -x 'severity=DEBUG' app.log
-```
-
-Sort by a column on load:
-
-```bash
-nless -s 'timestamp=desc' events.csv
-```
-
-Pivot by unique keys:
-
-```bash
-nless -u 'namespace' -u 'status' pods.txt
-```
-
-Start in tail mode with a rolling time window:
-
-```bash
+nless -f 'status=Running' -s 'age=desc' pods.txt
 kubectl get events -w | nless --tail -w '5m+'
 ```
 
-Show only specific columns:
+With `--no-tui` the result is written out and the app does not open:
 
+<!-- check -->
 ```bash
-nless -c 'name|status|age' pods.txt
+nless --no-tui -f 'status=shipped' -s 'price=desc' orders.csv
 ```
 
-Convert timestamps to a different format:
-
-```bash
-nless --no-tui -F 'timestamp -> epoch' events.csv
-cat events.csv | nless --no-tui -F 'timestamp -> relative' -o json
+```
+order_id,customer,product,quantity,price,status
+1007,alice,gizmo,1,14.99,shipped
+1009,dave,gizmo,3,14.99,shipped
+1001,alice,widget,3,9.99,shipped
+1003,alice,widget,1,9.99,shipped
+1005,bob,widget,5,9.99,shipped
 ```
 
-View a file in raw mode (no column parsing):
+[Command-line options](command-line.md) describes each one.
 
-```bash
-nless --raw /var/log/syslog
-```
+## Where to go next
 
-Combine options with piped input:
-
-```bash
-kubectl get pods -w | nless -d '  ' -f 'STATUS=Running' -s 'NAME=asc'
-```
-
-Use nless as a pipeline stage (batch mode):
-
-```bash
-nless data.csv --no-tui -f 'status=shipped' -s 'date=desc' -o tsv | wc -l
-```
-
-Interactive pipe — explore data, then pass it downstream on quit:
-
-```bash
-nless orders.csv | sort -t, -k2 | uniq
-```
-
-Force TUI mode when piping with transforms (overrides auto-batch):
-
-```bash
-cat data.csv | nless --tui -f 'status=shipped' | wc -l
-```
-
-Load a saved session:
-
-```bash
-nless -S my-session file.csv
-```
-
-Merge multiple files into one view:
-
-```bash
-nless file1.csv file2.csv -m
-```
+- [Explore a CSV file](tutorials/csv.md) practices the keys above on a small file.
+- [How do I…?](how-to.md) has short answers to common tasks.
+- [Tutorials](tutorials/index.md) take one subject at a time, such as logs, `kubectl` output or streams.
+- [Troubleshooting](troubleshooting.md) is for when the columns come out wrong.

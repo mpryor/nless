@@ -1,0 +1,11 @@
+order_id,customer,product,quantity,price,status
+1001,alice,widget,3,9.99,shipped
+1002,bob,gadget,1,24.99,pending
+1003,alice,widget,1,9.99,shipped
+1004,carol,gizmo,2,14.99,cancelled
+1005,bob,widget,5,9.99,shipped
+1006,dave,gadget,2,24.99,pending
+1007,alice,gizmo,1,14.99,shipped
+1008,carol,widget,4,9.99,pending
+1009,dave,gizmo,3,14.99,shipped
+1010,bob,gadget,1,24.99,cancelled
