@@ -1,7 +1,8 @@
-// The terminal in the page: plays a short demo in the real nless, then is a shell.
+// The terminal in the page: a still until it is asked to play a short demo in the real nless, then a shell.
 import { Files } from './wasi.js';
 import { questions } from './agent.js';
 import { settle } from './cluster.js';
+import { podLog } from './data.js';
 import { load, run } from './nless.js';
 import { HELP, IDEAS, RATE, ROWS, command, complete, fill, isStream, needsLarge, parse, prepare } from './shell.js';
 import { vi } from './vi.js';
@@ -12,18 +13,30 @@ const BOLD = 1, DIM = 2, ITALIC = 4, UNDER = 8, REVERSE = 64;
 const SHIFT = 1, CTRL = 2, ALT = 4;
 
 // `say` is typed out, as someone beside you would say it, and with `read` nothing moves until it is read; `hold` is time to look at the result;
-// `raw` is a command without nless, for what it is like before, and `again` is the last command with something added
+// `raw` is a command without nless, for what it is like before; `wide` is a step a phone has no need of, as it shows fewer columns
 const DEMO = [
   { type: 'kubectl logs -f pod1234', raw: true, hold: 3200, say: 'Let’s say you have a log.', read: true },
   { stop: true, hold: 300 },
   { say: 'But what if you want to analyze it?', read: true, hold: 500 },
-  { again: ' | nless', say: 'Try that again, with nless.', read: true },
+  { type: `kubectl logs pod1234 | grep error | awk -F'"' '{print $12}' | sort | uniq -c | sort -rn`, raw: true, quick: true, hold: 4200, say: 'You could combine grep, awk, sort and uniq.', read: true },
+  { type: () => (narrow() ? 'kubectl logs -f pod1234 | nless -c "path|status|level|ms"' : 'kubectl logs -f pod1234 | nless'), say: 'Or you could just use nless.', read: true },
   { hold: 4800, say: () => {
     const all = `nless turns ${RATE.toLocaleString('en')} logs a second into a table`, able = 'can be sorted, filtered, searched, and more';
     return tight() ? [`${all}.`, `It ${able}.`] : [`${all} that ${able}.`];
   } },
-  { say: 'Let’s move over to the path column.', read: true }, { key: 'l', hold: 700 }, { key: 'l', hold: 1500 },
-  { key: 'U', hold: 5600, say: 'Now press U. It counts each path, live.', read: true },
+  // most errors of this log are one thing (podLog in data.js): count, narrow it down, open the rows, and there it is.
+  // At full speed it would fill a phone's memory before that is found.
+  { ease: 5000, say: 'So what’s going wrong here? Press U to count each path.', read: true }, { key: 'l', hold: 450, wide: true }, { key: 'l', hold: 700, wide: true },
+  { key: 'U', hold: 2600 },
+  { say: 'Press it on status too, to count each pair.', read: true }, { key: 'l', hold: 450, wide: true }, { key: 'l', hold: 450, wide: true }, { key: 'l', hold: 700 },
+  { key: 'U', hold: 3200 },
+  { keys: ':filter level error', hold: 700, say: 'Now keep only the errors.', read: true },
+  { key: 'Enter', hold: 1200 },
+  { hold: 3400, say: 'Most of them are one thing: checkout, with a 504.' },
+  { key: 'Enter', hold: 2600, say: 'Press Enter to see the requests behind that count.', read: true },
+  { say: 'And sort them by how long they took.', read: true }, { key: 'l', hold: 450 }, { key: 'l', hold: 700 },
+  { key: 's', hold: 1200 },
+  { hold: 5200, say: 'Even the fastest took five seconds. It’s a timeout.' },
   { quit: true },
   { type: 'tail access.log', raw: true, hold: 2400, say: 'Files work too. Here’s the end of an access log.', read: true },
   { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Now open all of it in nless.', read: true },
@@ -31,8 +44,6 @@ const DEMO = [
     const all = `${ROWS.toLocaleString('en')} requests.`;
     return tight() ? [all, 'nless inferred the format and made columns, again.'] : [`${all} nless inferred the format and turned them into columns, again.`];
   } },
-  { keys: ':filter status ^5', hold: 1100, say: 'Let’s keep only the server errors.', read: true },
-  { key: 'Enter', hold: 4600, say: 'There they are, in a tab of their own.' },
   { quit: true },
   { type: 'kubectl get pods | nless --listen', settle: true, say: 'You can bring an AI agent along, too.', read: true },
   { hold: 3400, say: 'It sees the same table you do.' },
@@ -47,11 +58,13 @@ const READ = 800;
 const PALETTE = { '#121212': '', '#0178d4': 'var(--color-accent)', '#343f49': 'var(--color-ground-3)' };
 const colour = (c) => PALETTE[c?.toLowerCase()] ?? c;
 const narrow = () => innerWidth < 640;
+// a phone, held either way
+const phone = () => matchMedia('(max-width: 40rem), (max-width: 60rem) and (max-height: 30rem)').matches;
 // Where a long caption takes more than the two lines its band has room for, and is said in two parts
 const tight = () => innerWidth < 1000;
 // An icon, drawn in the lines of those on the rest of the page
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 20 20', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true' })) s.setAttribute(k, v); s.append(...d.split('|').map((one) => { const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', one); return p; })); return s; };
-const ICONS = { you: 'M10 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z|M3 17.5c0-3.3 3-5 7-5s7 1.7 7 5', agent: 'M8.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z|M15.5 12.5v5|M13 15h5', larger: 'M12 3h5v5M17 3l-5.5 5.5M8 17H3v-5M3 17l5.5-5.5', smaller: 'M17 8.5h-5.5V3M11.5 8.5L17 3M3 11.5h5.5V17M8.5 11.5L3 17' };
+const ICONS = { close: 'M4 4l12 12M16 4L4 16', play: 'M5.5 3.5v13l11-6.5z', you: 'M10 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z|M3 17.5c0-3.3 3-5 7-5s7 1.7 7 5', agent: 'M8.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z|M15.5 12.5v5|M13 15h5', larger: 'M12 3h5v5M17 3l-5.5 5.5M8 17H3v-5M3 17l5.5-5.5', smaller: 'M17 8.5h-5.5V3M11.5 8.5L17 3M3 11.5h5.5V17M8.5 11.5L3 17' };
 // What a double click takes: a name, a path, an address or a time, without the punctuation after it
 const WORD = /[\p{L}\p{N}_./:@%+~#?&*-]/u;
 const wordAt = (chars, i) => {
@@ -68,8 +81,8 @@ export function terminal(root) {
   const files = new Files();
   fill(files);
   const screen = root.querySelector('[data-screen]'), foot = root.querySelector('[data-foot]');
-  screen.textContent = '';
-  foot.hidden = false;
+  // the table that is in the page without scripts: seen, dimmed and at its full size, until the demo or the shell is asked for
+  const sample = screen.querySelector('pre');
   const log = el('div', 'sh'), tui = el('div', 'tui'), past = el('div', 'sh__past'), now = el('div', 'sh__now');
   past.setAttribute('role', 'log');
   tui.hidden = true;
@@ -90,7 +103,7 @@ export function terminal(root) {
   pane.append(talk, asks, el('p', 'agent__note', NOTE));
   foot.before(pane);
 
-  let app, asking = false, playing = false, stream, line = '', at = 0, turn = 0;
+  let app, asking = false, playing = false, stream, feed, line = '', at = 0, turn = 0;
   const history = [];
   let back = 0, kept = '';
   // the keys of the line: vi's, or with `set -o emacs` those of most shells
@@ -185,7 +198,9 @@ export function terminal(root) {
     if (app) { app.resize(...size); drawn = []; step(); } else down();
   }).observe(screen);
 
-  const tell = (text, cls, into = talk) => { const e = el('div', cls, text); into.append(e); talk.scrollTop = talk.scrollHeight; return e; };
+  const tell = (text, cls, into = talk) => { const e = el('div', cls, text); into.append(e); follow(); return e; };
+  // the end of the talk, but never past the last question, so that a long answer is read from its start
+  const follow = () => { const q = [...talk.querySelectorAll('.agent__msg--you')].at(-1); talk.scrollTop = q ? Math.min(talk.scrollHeight, q.offsetTop - talk.offsetTop - 8) : talk.scrollHeight; };
   /** A message of one of the two, which `tell` then writes in. */
   const message = (who, name) => {
     const m = el('div', `agent__msg agent__msg--${who}`), body = el('div', 'agent__body');
@@ -213,12 +228,12 @@ export function terminal(root) {
     }));
     mine.questions = list;
     // on a phone the terminal has grown past the end of the screen
-    if (!playing && narrow()) root.scrollIntoView({ block: 'end', behavior: still() ? 'auto' : 'smooth' });
+    if (!playing && narrow() && !root.hasAttribute('data-full')) root.scrollIntoView({ block: 'end', behavior: still() ? 'auto' : 'smooth' });
   }
   async function question([text, answer], slowly) {
     if (asking || !app) return;
     const mine = app, on = () => { if (app !== mine) throw new Error('gone'); };
-    asking = true; pane.dataset.busy = '';
+    asking = true; pane.dataset.busy = ''; root.toggleAttribute('data-ask', !!slowly);
     let reply;
     try {
       const line = tell('', 'agent__q', message('you', 'You'));
@@ -229,6 +244,7 @@ export function terminal(root) {
         tell(`${method}${what ? ` "${what}"` : ''}`, 'agent__call', reply);
         // painted before nless is asked, as a recount of a million lines takes seconds
         await wait(slowly ? 1100 : 250); on();
+        root.removeAttribute('data-ask');
         const r = mine.agent(method, params);
         step(); on();
         return r;
@@ -236,6 +252,7 @@ export function terminal(root) {
       await wait(slowly ? 900 : 150); on();
       tell(said, 'agent__said', reply);
     } catch (e) { if (app === mine) tell(e.message, 'agent__err', reply); }
+    root.removeAttribute('data-ask');
     if (app === mine) { asking = false; delete pane.dataset.busy; }
   }
 
@@ -273,6 +290,7 @@ export function terminal(root) {
       measure();
       const slow = setTimeout(() => print('loading nless (about 1 MB, once)', 'sh__quiet'), 250);
       let r;
+      feed = out;
       try { r = await run({ args, files, cols: size[0], rows: size[1], stdin: out, stdinName: out === undefined ? undefined : text.slice(0, stages.pipes[i - 1]).trim(), ttyOut: tty, copied }); } finally { clearTimeout(slow); }
       if (mine !== turn) return;
       if (r.code !== undefined) { print(r.err, 'sh__err'); if (r.code) return; out = r.out; continue; }
@@ -529,7 +547,7 @@ export function terminal(root) {
     root.dataset.state = app ? 'nless' : 'shell';
     if (app) {
       say.textContent = '';
-      acts.replaceChildren(...HINTS.map(([k, what]) => act(what, (e) => { if (!app) return; press(k); if (e.pointerType !== 'touch' || app?.typing()) input.focus({ preventScroll: true }); }, k)));
+      acts.replaceChildren(...HINTS.map(([k, what]) => act(sheet && k === 'q' ? 'quit' : what, (e) => { if (!app) return; press(k); if (e.pointerType !== 'touch' || app?.typing()) input.focus({ preventScroll: true }); }, k)));
     } else if (stream) { say.textContent = ''; acts.replaceChildren(act('stop', stop, 'Ctrl+C')); } else { say.textContent = lineKeys.normal ? 'vi commands. Press i to type again, or run set -o emacs' : 'The real nless binary runs here as Wasm'; acts.replaceChildren(...(clip ? [act('Paste', (e) => { paste(clip); if (e.pointerType !== 'touch') input.focus({ preventScroll: true }); })] : []), act(narrow() ? 'Replay' : 'Replay the demo', play)); }
   }
 
@@ -540,20 +558,22 @@ export function terminal(root) {
     // above the keyboard of a phone
     root.style.height = v ? `${v.height}px` : ''; root.style.top = v ? `${v.offsetTop}px` : '';
   };
+  // on a phone the demo and the shell are always so: opened from the page, and closed to come back to it
+  let sheet = false, was = 0;
   function enlarge(on, focus = true) {
     root.toggleAttribute('data-full', on); page.toggleAttribute('data-full', on);
     // the rest of the page is behind it, for the keyboard too
     for (let n = root; n !== document.body; n = n.parentElement) for (const s of n.parentElement.children) if (s !== n && s.localName !== 'script') s.inert = on;
-    const label = on ? 'Exit full screen' : 'Full screen';
-    larger.replaceChildren(icon(on ? ICONS.smaller : ICONS.larger), el('span', '', label));
-    larger.setAttribute('aria-label', label); larger.title = `${label} (Alt+Enter)`;
+    const label = sheet ? 'Close' : on ? 'Exit full screen' : 'Full screen';
+    larger.replaceChildren(icon(sheet ? ICONS.close : on ? ICONS.smaller : ICONS.larger), el('span', '', label));
+    larger.setAttribute('aria-label', label); larger.title = sheet ? label : `${label} (Alt+Enter)`;
     fit();
     if (focus) input.focus({ preventScroll: true });
   }
-  larger.addEventListener('click', (e) => enlarge(!root.hasAttribute('data-full'), !playing && e.pointerType !== 'touch'));
+  larger.addEventListener('click', (e) => (sheet ? globalThis.history.back() : enlarge(!root.hasAttribute('data-full'), !playing && e.pointerType !== 'touch')));
   for (const what of ['resize', 'scroll']) globalThis.visualViewport?.addEventListener(what, fit);
   document.addEventListener('keydown', (e) => {
-    if (!e.altKey || e.key !== 'Enter' || (document.activeElement !== document.body && !root.contains(document.activeElement))) return;
+    if (invite.isConnected || sheet || !e.altKey || e.key !== 'Enter' || (document.activeElement !== document.body && !root.contains(document.activeElement))) return;
     e.preventDefault(); enlarge(!root.hasAttribute('data-full'));
   });
 
@@ -593,13 +613,18 @@ export function terminal(root) {
   cover.addEventListener('click', () => { if (playing) skip(); else input.focus({ preventScroll: true }); });
   root.addEventListener('click', () => { if (!playing) lift(); }, true);
   const ready = () => { print('Your turn. This is nless itself, with made-up files, a machine and a cluster to look into. Try one, or type "help":', 'sh__say'); ideas(); show(); };
-  function skip() {
-    if (!playing) return;
-    const from = boxOf(foot), leading = cover.isConnected;
+  // where the caption is: on a phone the band is the caption alone
+  const band = () => boxOf(foot.offsetHeight ? foot : say);
+  function clear() {
     round++; turn++; playing = false; root.removeAttribute('data-read');
     if (app) close();
     clearInterval(stream); stream = undefined; busy = false;
     past.textContent = ''; history.length = 0; back = 0; lineKeys.fresh(); set('');
+  }
+  function skip() {
+    if (!playing) return;
+    const from = band(), leading = cover.isConnected;
+    clear();
     ready(); chrome();
     if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
     if (leading) lift(); else lead(from, 350);
@@ -626,18 +651,21 @@ export function terminal(root) {
     playing = true; root.dataset.state = 'demo'; past.textContent = ''; back = 0; lineKeys.fresh(); set(''); chrome();
     try {
       prepare(files);
-      await Promise.all([load(), wait(500)]);
+      // it is needed only when the log has been seen as it is
+      load().catch(() => {});
+      await wait(300);
       for (const s of DEMO) {
         if (!on()) return;
+        if (s.wide && narrow()) continue;
+        if (s.ease) feed?.ease?.(s.ease);
         // what a caption says about a result is read with the result in view
         root.toggleAttribute('data-read', !!s.read);
         for (const text of typeof s.say === 'function' ? s.say() : s.say ? [s.say] : []) { await caption(text, on); if (!on()) return; await wait(READ); if (!on()) return; }
         root.removeAttribute('data-read');
         root.toggleAttribute('data-watch', true);
         if (s.stop && stream) stop();
-        if (s.type || s.again) {
-          if (s.again) { set(history.at(-1)); await wait(700); if (!on()) return; }
-          for (const c of s.again ?? (typeof s.type === 'function' ? s.type() : s.type)) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
+        if (s.type) {
+          for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait((45 + Math.random() * 50) * (s.quick ? 0.6 : 1)); if (!on()) return; }
           await wait(800); if (!on()) return;
           if (s.settle) settle();
           await submit(); if (!on()) return;
@@ -646,19 +674,68 @@ export function terminal(root) {
         if (s.keys) for (const c of s.keys) { app.key(c); step(); await wait(130); if (!on()) return; }
         if (s.key) { app.key(s.key); step(); }
         if (s.ask !== undefined && app.questions) { await question(app.questions[s.ask], true); if (!on()) return; }
-        if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(450); if (!on()) return; }
+        if (s.quit) for (let i = 0; app && i < 8; i++) { app.key('q'); step(); await wait(450); if (!on()) return; }
         if (s.quit) past.textContent = '';
         if (s.hold) await wait(s.say && !s.read ? s.hold - 1500 : s.hold);
       }
       if (!on()) return;
-      await lead(boxOf(foot), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
+      await lead(band(), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
       return;
     } catch { if (!on()) return; root.removeAttribute('data-read'); print('The demo could not be loaded. The shell still works, and nless will be tried again.', 'sh__err'); }
     if (!on()) return;
     playing = false; history.length = 0; ready(); chrome();
   }
 
-  enlarge(false, false);
-  measure();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) { ready(); chrome(); } else play();
+  // ---- before all that: nothing moves, and nothing is loaded, until someone asks for it
+  const invite = el('div', 'invite'), see = el('button', 'invite__play'), own = el('button', 'invite__own', 'Or try it out here');
+  see.type = own.type = 'button';
+  see.append(icon(ICONS.play), el('span', '', 'See how it works'));
+  invite.append(see, own);
+  // the lines of the demo's log, in as many columns as there is room for, spread over the width
+  const lines = podLog()(80).trim().split('\n').map(JSON.parse), from = Date.now() - 80 * 340;
+  lines.forEach((l, i) => { l.time = `${new Date(from + i * 340).toISOString().slice(0, 19)}Z`; });
+  const table = [Object.keys(lines[0]), ...lines.map((l) => Object.values(l).map(String))];
+  // on a phone it is short and lit, and the button is under it
+  const fillStill = () => {
+    if (!sample || !invite.isConnected) return;
+    measure();
+    const wide = table[0].map((_, x) => Math.max(...table.map((row) => row[x].length)));
+    let n = 0, used = 0;
+    while (n < wide.length && used + wide[n] + 2 * n <= size[0]) used += wide[n++];
+    const gap = Math.max(2, Math.floor((size[0] - used) / Math.max(1, n - 1)));
+    const rows = table.slice(0, narrow() ? Math.max(4, Math.floor((screen.clientHeight - 2 * parseFloat(getComputedStyle(screen).paddingTop)) / cell[1]) - 2) : size[1]).map((row) => row.slice(0, n).map((c, x) => c.padEnd(wide[x] + gap)).join('').trimEnd());
+    const ps = () => el('span', 'sh__ps', '$ '), what = 'kubectl logs -f pod1234';
+    if (narrow()) sample.replaceChildren(ps(), `${what} `, el('span', 'still__pipe', '| nless'), '\n\n', el('b', '', rows[0]), `\n${rows.slice(1).join('\n')}`);
+    else sample.replaceChildren(ps(), `${what} | nless\n\n${rows.join('\n')}`);
+  };
+  const start = (e, demo) => {
+    e.stopPropagation();
+    removeEventListener('resize', fillStill);
+    was = scrollY;
+    invite.remove(); sample?.remove(); screen.inert = false; foot.hidden = false;
+    if (phone()) {
+      sheet = true; enlarge(true, false);
+      // so that Back closes it, and does not leave the site
+      globalThis.history.scrollRestoration = 'manual'; globalThis.history.pushState({ nless: true }, '');
+      if (!still()) root.animate([{ opacity: 0, transform: 'translateY(32px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
+    if (demo) play(); else { ready(); chrome(); }
+    // the button that had the keyboard is gone
+    if (!demo) { if (e.pointerType !== 'touch') input.focus({ preventScroll: true }); } else if (!e.detail) acts.querySelector('button')?.focus({ preventScroll: true });
+  };
+  own.addEventListener('click', (e) => start(e, false));
+  root.addEventListener('click', (e) => { if (invite.isConnected) start(e, true); });
+  // most who point at the button press it, and by then nless is there
+  if (!navigator.connection?.saveData) see.addEventListener('pointerenter', () => { load().catch(() => {}); }, { once: true });
+
+  const atRest = () => {
+    sheet = false; enlarge(false, false);
+    root.dataset.state = 'invite'; screen.inert = true; foot.hidden = true;
+    if (sample) screen.prepend(sample);
+    root.append(invite);
+    fillStill();
+    addEventListener('resize', fillStill);
+  };
+  addEventListener('popstate', () => { if (!sheet) return; lift(); clear(); atRest(); scrollTo({ top: was, behavior: 'instant' }); see.focus({ preventScroll: true }); setTimeout(() => { globalThis.history.scrollRestoration = 'auto'; }, 100); });
+  atRest();
 }

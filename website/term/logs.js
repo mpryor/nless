@@ -62,8 +62,8 @@ export function writer(kind, seed = 11) {
   };
 }
 
-/** A log that goes on: `next(n)` is what was there already, `next()` what has come since. */
+/** A log that goes on: `next(n)` is what was there already, `next()` what has come since, and `ease(to)` slows it to that many lines a second. */
 export function follow(write, rate) {
   let last = performance.now(), owed = 0;
-  return { next(n) { if (n) return write(n); const now = performance.now(); owed += (Math.min(now - last, 100) / 1000) * rate; last = now; const k = Math.floor(owed); owed -= k; return k ? write(k, Date.now(), 1000 / rate) : ''; } };
+  return { next(n) { if (n) return write(n); const now = performance.now(); owed += (Math.min(now - last, 100) / 1000) * rate; last = now; const k = Math.floor(owed); owed -= k; return k ? write(k, Date.now(), 1000 / rate) : ''; }, ease(to) { rate = Math.min(rate, to); } };
 }

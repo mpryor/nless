@@ -388,7 +388,7 @@ function logs(words, ask, rate) {
   const first = (n) => all.map((l) => (n ? l.write(n, l.ends && from[0].job ? from[0].at + 34000 : undefined) : '')).join('');
   if (!flags.follow || all.every((l) => l.ends)) return first(tail);
   let started;
-  return { next(n) { if (n && !started) { started = true; return first(flags.tail === undefined ? n : tail); } started = true; return all.map((l) => l.live?.next() ?? '').join(''); } };
+  return { next(n) { if (n && !started) { started = true; return first(flags.tail === undefined ? n : tail); } started = true; return all.map((l) => l.live?.next() ?? '').join(''); }, ease(to) { for (const l of all) l.live?.ease(to); } };
 }
 function change(verb, words, ask) {
   const now = advance(), { flags, ns } = ask;

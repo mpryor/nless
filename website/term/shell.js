@@ -21,7 +21,7 @@ export const IDEAS = [
   ['netstat -tanp | nless', 'who is connected to it'],
 ];
 export const HELP = `nless      nless FILE, or COMMAND | nless. Press ? inside for its keys
-files      ls -alh, cat, head, tail, grep, sort, uniq -c, cut, wc, jq, du
+files      ls -alh, cat, head, tail, grep, sort, uniq -c, cut, awk, wc, jq, du
 machine    ps aux, netstat -tanp, ss, lsof -i, df -h, free, journalctl -f, docker ps
 cluster    kubectl get, describe, logs, top, scale, delete, rollout, set image
            Try kubectl get pods -w | nless, then see what is wrong with checkout
@@ -33,17 +33,17 @@ agent      Add --listen to nless, and an agent can work in it. The one here is s
 Tab completes, the up arrow brings back a command, Ctrl+C stops one.
 The line has vi keys: Escape, then for example 0, cw or k. set -o emacs turns them off.
 Double-click a word to copy it, here and in nless. The middle button pastes it.`;
-const TOOLS = ['cat', 'cut', 'du', 'grep', 'head', 'jq', 'kubectl', 'ls', 'sort', 'tail', 'uniq', 'wc'];
+const TOOLS = ['awk', 'cat', 'cut', 'du', 'grep', 'head', 'jq', 'kubectl', 'ls', 'sort', 'tail', 'uniq', 'wc'];
 export const COMMANDS = [...TOOLS, ...Object.keys(SYSTEM), 'clear', 'help', 'nless', 'set'].sort();
 // Commands people will try, and why they are not here
-const ABSENT = { cd: 'every file is already here. "ls" lists them, and "ls logs" the logs', less: 'that is what nless is for', more: 'that is what nless is for', top: 'not here, but "ps aux --sort=-%cpu" is, and "kubectl top pods"', htop: 'not here, but "ps aux --sort=-%cpu" is', vim: 'there is no editor here', vi: 'there is no editor here', nano: 'there is no editor here', awk: 'not here. "cut" and "jq" are, or let nless make the columns', sed: 'not here', watch: 'not here, but "kubectl get pods -w | nless" is', exit: 'this one stays open', rm: 'the files of this page stay', curl: 'nothing here reaches a network', ssh: 'nothing here reaches a network', helm: 'not here, but kubectl is', claude: 'not here. For a scripted agent: kubectl get pods | nless --listen' };
+const ABSENT = { cd: 'every file is already here. "ls" lists them, and "ls logs" the logs', less: 'that is what nless is for', more: 'that is what nless is for', top: 'not here, but "ps aux --sort=-%cpu" is, and "kubectl top pods"', htop: 'not here, but "ps aux --sort=-%cpu" is', vim: 'there is no editor here', vi: 'there is no editor here', nano: 'there is no editor here', sed: 'not here', watch: 'not here, but "kubectl get pods -w | nless" is', exit: 'this one stays open', rm: 'the files of this page stay', curl: 'nothing here reaches a network', ssh: 'nothing here reaches a network', helm: 'not here, but kubectl is', claude: 'not here. For a scripted agent: kubectl get pods | nless --listen' };
 
 // A theme file like any other of nless, in the colours of this page
 const THEME = {
-  name: 'nless.dev', cursor_bg: '#0b6a1e', cursor_fg: '#eef5f0', header_bg: '#26352f', header_fg: '#eef5f0', fixed_column_bg: '#12251a',
-  row_odd_bg: '#0a1010', row_even_bg: '#111919', col_odd_fg: '#eef5f0', col_even_fg: '#b9c6c1', scrollbar_bg: '#111919', scrollbar_fg: '#46534f',
-  search_match_bg: '#e8c547', search_match_fg: '#07130b', mark_bg: '#26352f', highlight: '#7df58a', accent: '#0bea1b', status_tailing: '#0bea1b',
-  status_loading: '#e8c547', muted: '#8b9a95', border: '#0bea1b', brand: '#0bea1b',
+  name: 'nless.dev', cursor_bg: '#6b4a14', cursor_fg: '#eef5f0', header_bg: '#2b333a', header_fg: '#eef5f0', fixed_column_bg: '#1c2226',
+  row_odd_bg: '#0d0f11', row_even_bg: '#14181a', col_odd_fg: '#eef5f0', col_even_fg: '#b9c6c1', scrollbar_bg: '#14181a', scrollbar_fg: '#4a5258',
+  search_match_bg: '#e8c547', search_match_fg: '#07130b', mark_bg: '#2b333a', highlight: '#8fd3a0', accent: '#8fd3a0', status_tailing: '#8fd3a0',
+  status_loading: '#e8c547', muted: '#8b9a95', border: '#8fd3a0', brand: '#8fd3a0',
 };
 
 const README = `The files, the machine and the cluster here are made up, and live in this page.
@@ -176,6 +176,20 @@ const TEXT = {
     if (!/^\d*(-\d*)?(,\d*(-\d*)?)*$/.test(on.f ?? 'x')) throw new Error('usage: cut -d, -f1,3 [file]');
     const want = on.f.split(',').map((r) => { const [a, b] = r.split('-'); return [Number(a || 1), r.includes('-') ? Number(b || Infinity) : Number(a)]; });
     return each(input, names, files, 'cut', (t) => join(lines(t).map((l) => (l.includes(by) ? l.split(by).filter((_, i) => want.some(([a, b]) => i + 1 >= a && i + 1 <= b)).join(by) : l))));
+  },
+  // the awk of one-liners: awk -F, '/text/ {print $1, $3}'
+  awk(args, input, files) {
+    const [on, [program = '', ...names]] = letters('awk', args, '', 'F'), by = on.F ?? ' ';
+    const m = /^\s*(?:\/((?:[^/\\]|\\.)+)\/)?\s*(?:\{\s*print\s*((?:\$\d+|\$NF|"[^"]*"|[\s,])*)\})?\s*$/.exec(program);
+    if (!m || !program.trim()) throw new Error("awk: this small one only prints, as in: awk -F, '/text/ {print $1, $3}'");
+    let split, only;
+    try { split = by === ' ' ? /\s+/ : by.length === 1 ? by : new RegExp(by); only = m[1] && new RegExp(m[1]); } catch { throw new Error('awk: not a pattern'); }
+    // a comma is a space, and things side by side are joined
+    const parts = m[2]?.trim() ? m[2].match(/\$\d+|\$NF|"[^"]*"|,/g) : ['$0'];
+    return each(input, names, files, 'awk', (t) => join(lines(t).filter((l) => !only || only.test(l)).map((l) => {
+      const cells = (by === ' ' ? l.trim() : l).split(split);
+      return parts.map((p) => (p === ',' ? ' ' : p[0] === '"' ? p.slice(1, -1) : p === '$0' ? l : cells[p === '$NF' ? cells.length - 1 : p.slice(1) - 1] ?? '')).join('');
+    })));
   },
   jq(args, input, files) {
     const [on, [filter = '.', ...names]] = letters('jq', args, 'cr'), run = jq(filter);
