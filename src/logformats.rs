@@ -753,9 +753,11 @@ pub fn on_load_detector(sample: &[&str], inferred: &Delimiter) -> crate::ingest:
     let mut c = if matches!(inferred, Delimiter::Space) {
         // Logs with the same number of words in every line (access logs, say)
         // look space-separated.  Only formats strict enough not to match
-        // plain columns may take them.
+        // plain columns may take them, or one that every line matches: each
+        // has a timestamp or a level in a form of its own.
         let mut c = detect_log_formats_with(&[], sample, 0.6);
-        c.retain(|(f, _)| f.priority >= 5.0);
+        let filled: Vec<&str> = sample.iter().copied().filter(|l| !py_strip(l).is_empty()).collect();
+        c.retain(|(f, _)| f.priority >= 5.0 || match_ratio(f, &filled) == 1.0);
         c
     } else {
         detect_with_inferred(sample, 0.8)

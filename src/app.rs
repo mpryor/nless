@@ -756,7 +756,9 @@ impl App {
             self.streams[stream].data.lines.expect(m.len() as usize);
         }
         let told = self.opts.delimiter.as_deref().map(input::Told::by);
-        if let Some(c) = input::spawn(src, id, told, self.tx.clone(), self.gate.clone()) {
+        // (the inputs of a merged stream are started one after the other)
+        let after = (self.streams[stream].open > 1).then(|| id - 1);
+        if let Some(c) = input::spawn(src, id, after, told, self.tx.clone(), self.gate.clone()) {
             self.streams[stream].child = Some(c);
         }
     }
@@ -782,20 +784,17 @@ impl App {
             // every line shows with its _source (cli.py's pre-flight).
             if o.delimiter.is_none() {
                 use std::io::BufRead;
-                let mut seen = std::collections::HashSet::new();
+                let mut starts: Vec<Vec<String>> = vec![];
                 for f in &o.filenames {
                     let Ok(fh) = std::fs::File::open(f) else { continue };
-                    let sample: Vec<String> = std::io::BufReader::new(fh)
+                    let start = std::io::BufReader::new(fh)
                         .split(b'\n')
-                        .take(15)
+                        .take(ingest::TOLD_APART_BY)
                         .filter_map(Result::ok)
-                        .map(|l| String::from_utf8_lossy(&l).into_owned())
-                        .filter(|l| !crate::pyfmt::py_strip(l).is_empty())
-                        .collect();
-                    let refs: Vec<&str> = sample.iter().map(String::as_str).collect();
-                    seen.insert(format!("{:?}", crate::delimiter::infer_delimiter(&refs)));
+                        .map(|l| String::from_utf8_lossy(&l).into_owned());
+                    starts.push(start.collect());
                 }
-                if seen.len() > 1 {
+                if ingest::read_apart(starts.iter()) {
                     self.opts.delimiter = Some("raw".to_string());
                 }
             }

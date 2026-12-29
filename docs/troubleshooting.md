@@ -50,11 +50,9 @@ Cells that are not numbers, such as `$5`, `5%` or `n/a`, sort after the numbers,
 
 nless writes the result and exits when its output is piped or redirected and a filter, sort or column option is given. Add `--tui` to open the app all the same.
 
-## `--merge` prints nothing { #merge-prints-nothing }
+## "2 files given" { #several-files }
 
-`--merge` works in the app only. With `--no-tui`, or with the output piped and a filter, sort or column option given, the files are not read: nless reads standard input in their place, and waits for it or prints nothing. This is a known fault, [#124](https://github.com/mpryor/nless/issues/124).
-
-Without `--merge`, `--no-tui` reads only the first of several files and does not mention the others. Run nless once for each file:
+Without the app nless writes one table, so with `--no-tui` it refuses several files. Add `--merge` to read them as one, with a `_source` column for the file each row is from, or run nless once for each:
 
 ```bash
 for f in web.log worker.log; do nless --no-tui -f 'level=ERROR' "$f"; done

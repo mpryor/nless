@@ -781,6 +781,59 @@ fn commands() -> Vec<Case> {
         )
         .skipped(2),
         case(
+            "docker ps -a, running",
+            &[
+                r#"CONTAINER ID   IMAGE         COMMAND                  CREATED       STATUS                     PORTS      NAMES"#,
+                r#"3f2a9c1b7d4e   redis:7       "docker-entrypoint.s…"   2 hours ago   Up 2 hours                 6379/tcp   cache"#,
+            ]
+            .join("\n"),
+            "space+",
+            &["CONTAINER ID", "IMAGE", "COMMAND", "CREATED", "STATUS", "PORTS", "NAMES"],
+            1,
+            &["3f2a9c1b7d4e", "redis:7", "\"docker-entrypoint.s…\"", "2 hours ago", "Up 2 hours", "6379/tcp", "cache"],
+        ),
+        case(
+            "docker ps -a, one running, one stopped",
+            &[
+                r#"CONTAINER ID   IMAGE         COMMAND                  CREATED       STATUS                     PORTS      NAMES"#,
+                r#"3f2a9c1b7d4e   redis:7       "docker-entrypoint.s…"   2 hours ago   Up 2 hours                 6379/tcp   cache"#,
+                r#"9b8c7d6e5f4a   postgres:17   "docker-entrypoint.s…"   3 days ago    Exited (0) 5 hours ago                db"#,
+            ]
+            .join("\n"),
+            "space+",
+            &["CONTAINER ID", "IMAGE", "COMMAND", "CREATED", "STATUS", "PORTS", "NAMES"],
+            2,
+            &["3f2a9c1b7d4e", "redis:7", "\"docker-entrypoint.s…\"", "2 hours ago", "Up 2 hours", "6379/tcp", "cache"],
+        ),
+        case(
+            "docker ps -a, stopped",
+            &[
+                r#"CONTAINER ID   IMAGE         COMMAND                  CREATED       STATUS                     PORTS      NAMES"#,
+                r#"9b8c7d6e5f4a   postgres:17   "docker-entrypoint.s…"   3 days ago    Exited (0) 5 hours ago                db"#,
+                r#"8b8c7d6e5f4b   mysql:8       "docker-entrypoint.s…"   3 days ago    Exited (1) 5 hours ago                my"#,
+            ]
+            .join("\n"),
+            "space+",
+            &["CONTAINER ID", "IMAGE", "COMMAND", "CREATED", "STATUS", "PORTS", "NAMES"],
+            2,
+            &["9b8c7d6e5f4a", "postgres:17", "\"docker-entrypoint.s…\"", "3 days ago", "Exited (0) 5 hours ago", "", "db"],
+        ),
+        case(
+            "docker ps -a, three running, one stopped",
+            &[
+                r#"CONTAINER ID   IMAGE         COMMAND                  CREATED       STATUS                     PORTS      NAMES"#,
+                r#"3f2a9c1b7d4e   redis:7       "docker-entrypoint.s…"   2 hours ago   Up 2 hours                 6379/tcp   cache"#,
+                r#"1f2a9c1b7d4f   nginx:1       "docker-entrypoint.s…"   2 hours ago   Up 2 hours                 80/tcp     web"#,
+                r#"3f2a9c1b7d4e   redis:7       "docker-entrypoint.s…"   2 hours ago   Up 2 hours                 6379/tcp   cache"#,
+                r#"9b8c7d6e5f4a   postgres:17   "docker-entrypoint.s…"   3 days ago    Exited (0) 5 hours ago                db"#,
+            ]
+            .join("\n"),
+            "space+",
+            &["CONTAINER ID", "IMAGE", "COMMAND", "CREATED", "STATUS", "PORTS", "NAMES"],
+            4,
+            &["3f2a9c1b7d4e", "redis:7", "\"docker-entrypoint.s…\"", "2 hours ago", "Up 2 hours", "6379/tcp", "cache"],
+        ),
+        case(
             "docker ps, cells of several words",
             "CONTAINER ID   IMAGE                    COMMAND                  CREATED         STATUS         PORTS                    NAMES\n\
              a1b2c3d4e5f6   nginx:latest             \"/docker-entrypoint.…\"   2 hours ago     Up 2 hours     0.0.0.0:80->80/tcp       web-server\n\
@@ -2342,4 +2395,75 @@ fn a_cell_of_several_words_arriving_later_is_one_cell() {
     let s = seen(&l);
     assert_eq!(s.rows[2], ["kube-system", "coredns-5d78c9869d-xyz34", "1/1", "Running", "4584 (3m4s ago)", "10d"]);
     assert_eq!((s.rows.len(), s.skipped), (3, 0));
+}
+
+/// Lines of one service's log have the same number of words, as the rows of
+/// a table do: the format they are all in says more.
+#[test]
+fn log_lines_of_one_length_are_no_table() {
+    const FORMATS: [(&str, &str); 15] = [
+        ("Syslog (RFC 3164)", "Mar 18 09:14:09 devbox sshd[815]: Failed password for root from 203.0.113.9 port 40022 ssh2"),
+        ("Syslog (RFC 5424)", "<165>1 2023-08-24T05:14:15.000003-07:00 myhost myapp 1234 ID47 - This is a message"),
+        ("NGINX Error", "2024/01/15 14:23:01 [error] 12345#0: *67890 upstream timed out"),
+        ("ISO 8601 + Level + Logger", "2024-01-15 14:23:01,123 INFO com.example.Main Starting application"),
+        ("ISO 8601 + Level", "2024-01-15T14:23:01Z INFO Starting application now"),
+        ("Bracket Timestamp + Level", "[2024-01-15 14:23:01] [info] Starting application now"),
+        ("Spring Boot / Logback", "2024-01-15 14:23:01.123  INFO 12345 --- [main] com.example.App : Started now"),
+        ("Go Log", "2024/01/15 14:23:01 server listening on port"),
+        ("Logrus / slog Text", r#"time="2024-01-15T14:23:01Z" level=info msg="Starting server""#),
+        ("Elixir Logger", "14:23:01.123 [info] Running endpoint with cowboy"),
+        ("Ruby/Rails Logger", "I, [2024-01-15T14:23:01.123456 #1234]  INFO -- : Started GET"),
+        ("Laravel / Monolog", "[2024-01-15 14:23:01] production.ERROR: Something went wrong"),
+        ("Rust env_logger", "[2024-01-15T14:23:01Z INFO  my_app::server] Listening on port"),
+        (".NET Core Logger", "info: Microsoft.Hosting.Lifetime[0] Now listening on port"),
+        ("Python Logging Dash", "2024-01-15 14:23:01,123 - root - INFO - Starting application"),
+    ];
+    for (name, line) in FORMATS {
+        for n in [1, 2, 5] {
+            let text = vec![line.to_string(); n];
+            let l = open(&[], &[&text]);
+            let tab = &l.app.groups[0].tabs[0];
+            assert_eq!(tab.parse.name.as_deref(), Some(name), "{n} of {line}");
+            assert_eq!(table(&l).1.len(), n, "{line}");
+            batch_agrees(name, &text);
+        }
+    }
+    // the shorter one was left out: not as many columns as the others
+    let mut text = vec![FORMATS[0].1.to_string(); 4];
+    text.push("Mar 18 09:14:10 devbox sshd[815]: Connection closed".into());
+    let l = open(&[], &[&text]);
+    let (columns, rows) = table(&l);
+    assert_eq!(columns, ["timestamp", "host", "process", "pid", "message"]);
+    assert_eq!((rows.len(), rows[4][4].as_str()), (5, "Connection closed"));
+    batch_agrees("sshd", &text);
+}
+
+/// `~` shows the lines that `=` counts as not parsed, wherever they are.
+#[test]
+fn the_lines_not_parsed_are_all_shown() {
+    let not_parsed = |l: &Live| {
+        let r = crate::stats::account_tab(&l.app, &l.app.groups[0].tabs[0]).unwrap();
+        assert_eq!(r["reconciles"], serde_json::json!(true), "{r}");
+        let steps = r["steps"].as_array().unwrap().clone();
+        steps.iter().find(|s| s["step"] == "parse").map_or(0, |s| s["dropped"].as_u64().unwrap())
+    };
+    let (a, b, odd) = ("level=INFO msg=ready", "level=WARN msg=slow", "service starting");
+    for text in [vec![odd, a, b], vec![a, odd, b], vec![a, b, odd], vec![odd, a, "and stopping", b]] {
+        let text: Vec<String> = text.iter().map(|l| l.to_string()).collect();
+        let mut l = open(&["-d", r"level=(?P<level>\w+) msg=(?P<msg>\w+)"], &[&text]);
+        let n = not_parsed(&l);
+        assert_eq!(n as usize, text.len() - 2);
+        crate::actions::run(&mut l.app, "view_unparsed_logs");
+        assert_eq!(l.app.groups[0].tabs.len(), 2, "{text:?}");
+        let rows = l.rows(1);
+        assert_eq!(rows.len() as u64, n, "{rows:?}");
+        assert!(rows.iter().any(|r| r.join(" ") == odd), "{rows:?}");
+    }
+    // the header of a table is no line left out
+    for text in ["id,name\n1,ann\n2,bob", "PID  NAME      STATE\n1    systemd   running\n22   sshd      running"] {
+        let mut l = open(&[], &[&lines(text)]);
+        assert_eq!(not_parsed(&l), 0);
+        crate::actions::run(&mut l.app, "view_unparsed_logs");
+        assert_eq!(l.app.groups[0].tabs.len(), 1, "{text}");
+    }
 }

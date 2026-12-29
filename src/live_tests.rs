@@ -1116,6 +1116,10 @@ mod streaming {
         l.turn();
         assert_eq!(l.columns(0), ["name", "count(*)", "size"]);
         assert!(l.app.toasts.iter().any(|t| t.text.contains("bad column pattern")));
+        crate::actions::filter_columns(&mut l.app, "nosuch");
+        l.turn();
+        assert_eq!(l.columns(0), ["name", "count(*)", "size"]);
+        assert!(l.app.toasts.iter().any(|t| t.text.contains("no column matches 'nosuch'")));
         crate::actions::filter_columns(&mut l.app, "count(*)|name");
         l.turn();
         assert_eq!(l.columns(0), ["count(*)", "name"]);
@@ -2930,6 +2934,93 @@ mod limits {
         assert_eq!(seen.len(), rows.len());
         let r = crate::stats::account_tab(&app, t).unwrap();
         assert_eq!(r["reconciles"], serde_json::json!(true), "{r}");
+    }
+
+    /// `--merge`: the app and `--no-tui` make the same table of the files.
+    #[test]
+    fn merged_files_are_the_same_table_without_the_app() {
+        let rows_of = |files: &[&str]| -> Vec<Vec<String>> {
+            let dir = tempfile::tempdir().unwrap();
+            let mut args = vec!["--merge".to_string()];
+            for (name, text) in ["a", "b", "c"].iter().zip(files) {
+                std::fs::write(dir.path().join(name), text).unwrap();
+                args.push(dir.path().join(name).to_str().unwrap().into());
+            }
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let _home = fresh_config();
+            let mut app = App::new(options(&args), false);
+            app.size = crate::golden::SIZE;
+            app.open_initial();
+            let start = Instant::now();
+            while !app.streams[0].done && start.elapsed() < Duration::from_secs(20) {
+                app.pump();
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            app.pump();
+            app.settle();
+            let (columns, rows) = app.view_rows(&app.groups[0].tabs[0]);
+            let r = crate::stats::account_tab(&app, &app.groups[0].tabs[0]).unwrap();
+            assert_eq!(r["reconciles"], serde_json::json!(true), "{r}");
+            // (with a column for when each arrived, which batch output has not)
+            let shown: Vec<usize> = (0..columns.len()).filter(|&i| columns[i] != "_arrival").collect();
+            let mut seen: Vec<Vec<String>> = [columns].iter().chain(&rows).map(|r| shown.iter().map(|&i| r[i].clone()).collect()).collect();
+            seen[1..].sort();
+            let mut batch = vec![];
+            let texts: Vec<Vec<&str>> = files.iter().map(|f| f.lines().collect()).collect();
+            crate::batch::run_merged(&options(&args), &texts, &mut batch).unwrap_or_else(|e| panic!("{}", e.0));
+            let batch = String::from_utf8(batch).unwrap();
+            let mut batch: Vec<Vec<String>> = batch.lines().map(|l| l.split(',').map(str::to_string).collect()).collect();
+            batch[1..].sort();
+            assert_eq!(seen, batch);
+            seen
+        };
+        // later headers are dropped, also set wider; data lines never are
+        assert_eq!(rows_of(&["id,v\n1,a\n", "id,v\n2,b\n", "3,c\n"]), [["_source", "id", "v"], ["a", "1", "a"], ["b", "2", "b"], ["c", "3", "c"]]);
+        assert_eq!(
+            rows_of(&["NAME    READY\nweb-1   1/1\nweb-2   1/1\n", "NAME            READY\nweb-long-name   0/1\nweb-9           1/1\n"]).len(),
+            5
+        );
+        let json = "{\"a\":1}\n{\"a\":2}\n";
+        assert_eq!(rows_of(&[json, json]), [["_source", "a"], ["a", "1"], ["a", "2"], ["b", "1"], ["b", "2"]]);
+    }
+
+    /// The first file names the columns, however slow it is to say so.
+    #[cfg(unix)]
+    #[test]
+    fn the_first_of_merged_files_names_the_columns() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let path = |n: &str| dir.path().join(n).to_str().unwrap().to_string();
+        let (slow, quick) = (path("slow"), path("quick"));
+        let c = std::ffi::CString::new(slow.as_str()).unwrap();
+        // SAFETY: a path that ends in a zero byte
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        std::fs::write(&quick, "3,c\n4,d\n").unwrap();
+        let writer = std::thread::spawn({
+            let slow = slow.clone();
+            move || {
+                let mut f = std::fs::OpenOptions::new().write(true).open(slow).unwrap();
+                std::thread::sleep(Duration::from_millis(300));
+                f.write_all(b"id,v\n1,a\n2,b\n").unwrap();
+            }
+        });
+        let _home = fresh_config();
+        // (-d: the files are not looked at first, which would use up the pipe)
+        let mut app = App::new(options(&["--merge", "-d", ",", &slow, &quick]), false);
+        app.size = crate::golden::SIZE;
+        app.open_initial();
+        let start = Instant::now();
+        while !app.streams[0].done && start.elapsed() < Duration::from_secs(20) {
+            app.pump();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        writer.join().unwrap();
+        app.pump();
+        app.settle();
+        let (columns, rows) = app.view_rows(&app.groups[0].tabs[0]);
+        let id = columns.iter().position(|c| c == "id").unwrap_or_else(|| panic!("{columns:?}"));
+        let ids: Vec<&str> = rows.iter().map(|r| r[id].as_str()).collect();
+        assert_eq!(ids, ["1", "2", "3", "4"]);
     }
 
     #[test]

@@ -1405,7 +1405,10 @@ fn view_unparsed(app: &mut App) {
             }
             continue;
         };
-        shown[h as usize] = true;
+        // (where every line is data, the names are not from a line of their own)
+        if !ingest::no_header(&d.tables[b.table].splitter) {
+            shown[h as usize] = true;
+        }
         mark_shown(b, d, 0, &mut shown);
     }
     let plan: Vec<u32> = (start..d.lines.len()).filter(|&i| !shown[i]).map(|i| i as u32).collect();
@@ -1416,13 +1419,17 @@ fn view_unparsed(app: &mut App) {
     // `init_as_unparsed`: the left-out lines may share a format of their
     // own; infer it, falling back to raw
     let lines: Vec<&str> = plan.iter().map(|&i| d.lines.get(i as usize)).collect();
-    let delim = crate::delimiter::infer_delimiter(&ingest::sample_lines(&lines, 15));
-    let (sp, names, plan) = if matches!(delim, Delimiter::Raw) {
+    let sample = ingest::sample_lines(&lines, 15);
+    let delim = crate::delimiter::infer_delimiter(&sample);
+    // (lines of two words each are no table: the first would be its header)
+    let words = delim.is_space() && crate::delimiter::space_cells(lines[0], &delim) < 3;
+    let (sp, names, plan) = if words || matches!(delim, Delimiter::Raw) {
         (Splitter::new(Delimiter::Raw), vec!["log".to_string()], plan)
     } else {
-        let sp = Splitter::new(delim);
+        let mut sp = Splitter::new(delim);
+        sp.headless = ingest::without_header(&sp, lines[0], lines[1..].iter().copied());
         let names = ingest::first_line_columns(&sp, lines[0]);
-        let plan = if ingest::headerless(&sp.delim) { plan } else { plan[1..].to_vec() };
+        let plan = if ingest::no_header(&sp) { plan } else { plan[1..].to_vec() };
         (ingest::data_splitter(sp, names.len()), names, plan)
     };
     let idx = g.cur;
@@ -1750,9 +1757,7 @@ pub fn filter_columns(app: &mut App, v: &str) {
         }
         if cols.iter().all(|c| c.hidden) {
             app.notify("At least one column must be visible.", Severity::Warning);
-            for c in cols.iter_mut() {
-                c.hidden = false;
-            }
+            return;
         }
     }
     layout(app, move |b| b.columns = cols);
