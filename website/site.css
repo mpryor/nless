@@ -141,7 +141,9 @@ html[data-full] { overflow: hidden; }
 /* In the demo the caption is a headline over the whole width, not a label in the terminal: read it, then watch what it says */
 [data-state="demo"] .foot { order: -1; min-height: 76px; padding-left: 0; border-top: 0; background: var(--color-accent); color: var(--color-accent-ink); }
 [data-state="demo"] .foot__say { padding: 0.1em var(--space-md) 0; color: inherit; font-family: var(--font-display); font-stretch: 82%; font-size: clamp(1.75rem, 3.2cqi, 2.5rem); font-weight: 700; line-height: 1; letter-spacing: -0.015em; text-wrap: balance; }
-/* while there is a caption to read, the rest waits */
+/* One of the two is lit: the caption while it is read, then the terminal */
+[data-state="demo"] .foot { transition: background-color var(--dur-long) var(--ease-out), color var(--dur-long) var(--ease-out); }
+[data-state="demo"][data-watch] .foot { background: color-mix(in oklab, var(--color-accent) 20%, var(--color-ground)); color: var(--color-on-ground-2); }
 .term, .agent { transition: opacity var(--dur-short) var(--ease-out); }
 [data-read] > .term, [data-read] > .agent { opacity: 0.35; }
 .foot__acts { display: flex; flex: none; }

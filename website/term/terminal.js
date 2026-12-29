@@ -29,6 +29,7 @@ const DEMO = [
   { ask: 1, say: 'Ask it another', read: 1000 },
   { hold: 5200, say: 'It can point at the row it means' },
 ];
+const READ = 1500;
 // Colours nless takes from no theme: its background, its active tab, and its notices
 const PALETTE = { '#121212': '', '#0178d4': 'var(--color-accent)', '#343f49': 'var(--color-ground-3)' };
 const colour = (c) => PALETTE[c?.toLowerCase()] ?? c;
@@ -591,6 +592,7 @@ export function terminal(root) {
   // each caption rises into its place, so that a new one is seen
   const caption = (text) => {
     say.textContent = text;
+    root.removeAttribute('data-watch');
     if (!still()) say.animate([{ opacity: 0, transform: 'translateY(45%)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   };
   async function play() {
@@ -605,6 +607,9 @@ export function terminal(root) {
         if (!on()) return;
         if (s.say) caption(s.say);
         if (s.read) { root.toggleAttribute('data-read', true); await wait(s.read); if (!on()) return; root.removeAttribute('data-read'); }
+        // what a caption says about a result is read with the result in view
+        else if (s.say) { await wait(READ); if (!on()) return; }
+        root.toggleAttribute('data-watch', true);
         if (s.type) {
           for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
           await wait(800); if (!on()) return;
@@ -615,7 +620,7 @@ export function terminal(root) {
         if (s.key) { app.key(s.key); step(); }
         if (s.ask !== undefined && app.questions) { await question(app.questions[s.ask], true); if (!on()) return; }
         if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(450); if (!on()) return; }
-        if (s.hold) await wait(s.hold);
+        if (s.hold) await wait(s.hold - (s.say && !s.read ? READ : 0));
       }
       if (!on()) return;
       await lead(boxOf(foot), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
