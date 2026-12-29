@@ -12,7 +12,7 @@ const pods = (space) => [
     return `${n(v.row_count)} of ${some(read(v), 'pod')} ${v.row_count === 1 ? 'needs' : 'need'} a look:\n${cells(v).map((r) => `${r.NAME.split('-')[0]}: ${r.STATUS}`).join('\n')}`;
   }],
   ['Which pod restarts the most?', async (ask) => {
-    const v = await ask('create_view', { ...YOURS, spec: { name: 'restarts', extract: [{ column: 'RESTARTS', pattern: '^(?P<times>\\d+)' }], where: ['times > 0'], sort: 'times', sort_desc: true, columns: ['NAME', 'times', 'STATUS', ...space] } });
+    const v = await ask('create_view', { ...YOURS, spec: { name: 'restarts', extract: [{ column: 'RESTARTS', pattern: '^(?P<times>\\d+)' }], where: ['times > 0'], sort: 'times', sort_desc: true, columns: ['NAME', 'times', ...space] } });
     const top = cells(v)[0];
     await ask('show_row', { group: v.group, tab: v.tab, row: 0, note: `${top.NAME} has restarted ${top.times} times` });
     return `${top.NAME}, ${top.times} times. Your cursor is on it.`;

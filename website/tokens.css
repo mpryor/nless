@@ -8,17 +8,17 @@
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 88px; --section-gap: 112px; --section-gap-l: 136px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  /* the logo's green, on a black of the same hue as its charcoal (#1d2528) */
-  --color-paper: #101719;
+  /* charcoal and amber. The logo's own green is for the logo; the terminal has a softer one */
+  --color-paper: #181b1d; --color-mark: #0bea1b;
   --color-ink: oklch(96% 0.008 150);
   --color-muted: oklch(76% 0.012 200);
   --color-rule: color-mix(in oklab, var(--color-ink) 24%, var(--color-paper));
   --color-rule-strong: color-mix(in oklab, var(--color-ink) 34%, var(--color-paper));
-  --color-accent: #0bea1b; --color-accent-2: oklch(88% 0.2 143); --color-accent-ink: oklch(17% 0.02 160); --color-focus: oklch(90% 0.17 100);
+  --color-accent: oklch(82% 0.135 78); --color-accent-2: oklch(87% 0.12 82); --color-accent-ink: oklch(19% 0.03 70); --color-focus: oklch(97% 0 0);
   /* the terminal: darker than the page */
-  --color-ground: oklch(15.5% 0.008 215); --color-ground-2: oklch(20% 0.01 215); --color-ground-3: oklch(28% 0.014 215);
+  --color-ground: oklch(16.5% 0.006 240); --color-ground-2: oklch(26% 0.008 240); --color-ground-3: oklch(30% 0.01 240);
   --color-on-ground: oklch(96% 0.008 150); --color-on-ground-2: oklch(83% 0.012 180); --color-on-ground-muted: oklch(70% 0.012 200);
-  --color-ground-rule: oklch(36% 0.014 215); --color-ground-signal: #0bea1b; --color-ground-warn: oklch(80% 0.13 60);
+  --color-ground-rule: oklch(38% 0.01 240); --color-ground-signal: oklch(80% 0.115 150); --color-ground-warn: oklch(76% 0.13 45);
   --font-display: "Anek Latin", "Arial Narrow", ui-sans-serif, sans-serif; --font-body: "Anek Latin", ui-sans-serif, system-ui, sans-serif; --font-code: "JetBrains Mono", ui-monospace, Menlo, monospace;
   --radius-card: 0px; --rule-hair: 1px; --rule-heavy: 3px;
   --tracking-display: -0.022em;

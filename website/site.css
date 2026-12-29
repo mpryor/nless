@@ -1,6 +1,6 @@
-/* Hallmark · shape: listings page · genre: modern-minimal · theme: custom · job: try · idea: "A stock-listings page: a log arrives as a run of text and leaves as ruled columns" · vibe: "terminal charcoal, logo green, tight figures"
- * paper: #101719 · accent: #0bea1b · display: Anek Latin condensed · body: Anek Latin · hero: one short headline over a terminal running nless itself · nav: wordmark and four links · footer: none, one screen · imagery: the product · signature: nless in the page, first shown and then yours to type in
- * axes: dark/grotesk-sans/chromatic-green · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · shape: listings page · genre: modern-minimal · theme: custom · job: try · idea: "A stock-listings page: a log arrives as a run of text and leaves as ruled columns" · vibe: "terminal charcoal, amber, tight figures"
+ * paper: #181b1d · accent: amber, the logo green for the logo only · display: Anek Latin condensed · body: Anek Latin · hero: one short headline over a terminal running nless itself · nav: wordmark and four links · footer: none, one screen · imagery: the product · signature: nless in the page, first shown and then yours to type in
+ * axes: dark/grotesk-sans/chromatic-amber · posture: committed · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: R, the headline was cut to half its first size by request */
 /* Hallmark · dismissed F18 · the slot holds nless itself, so no visitor image will replace it */
 /* Hallmark · waive 59 · 28px between the terminal and the facts at 1440 · one screen by request, so no section gaps to open up */
@@ -25,7 +25,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: 0 0.35em; border: 1px so
 
 .mast { display: flex; justify-content: space-between; align-items: center; min-height: clamp(48px, 7.5svh, 80px); }
 .mast__name { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; font-weight: 700; font-size: var(--text-xl); text-decoration: none; }
-.mast__name svg { color: var(--color-accent); }
+.mast__name svg { color: var(--color-mark); }
 .mast__name span { transform: translateY(0.06em); }
 .mast nav { display: flex; gap: var(--space-lg); }
 .mast nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration-color: transparent; }
@@ -33,7 +33,8 @@ kbd { display: inline-block; min-width: 1.7em; padding: 0 0.35em; border: 1px so
 .stars svg { color: var(--color-accent); }
 .mast nav a:hover { text-decoration-color: currentColor; }
 
-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: clamp(var(--space-sm), 3svh, var(--space-xl)); }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; reading-flow: flex-visual; padding-bottom: clamp(var(--space-sm), 3svh, var(--space-xl)); }
+.first { display: contents; }
 .head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(20rem, 24rem); column-gap: var(--space-xl); align-items: end; padding-block: clamp(var(--space-md), 4svh, 3.25rem) clamp(var(--space-md), 3.2svh, var(--space-xl)); }
 h1 { white-space: nowrap; font-size: clamp(2.5rem, 4svh + 1.5rem, 4rem); font-weight: 700; font-stretch: 82%; line-height: 1; letter-spacing: -0.024em; }
 /* The face has no italic, and the browser's own slant is too steep: it runs into the next word */
@@ -46,7 +47,8 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .install li + li { border-top: 1px solid var(--color-rule-strong); }
 .install li:has(button:hover) { background: var(--color-ground-2); }
 .install li:has(button:active) { background: var(--color-ground-3); }
-.install code { padding-left: var(--space-md); font-size: 1.0625rem; white-space: nowrap; }
+.install__by { flex: none; margin-left: var(--space-md); width: 36px; height: 24px; object-fit: contain; }
+.install code { padding-left: var(--space-sm); font-size: 1.0625rem; white-space: nowrap; }
 .install button { position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: center; gap: var(--space-xs); padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-muted); font-weight: 700; cursor: pointer; }
 .install button:hover, .install button:focus-visible, .install button[data-state="done"] { color: var(--color-accent); }
 .install [data-said] { transform: translateY(0.06em); }
@@ -63,7 +65,7 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
 .sh__past > div, .sh__now { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sh__ps { color: var(--color-ground-signal); }
 .sh__line { color: var(--color-on-ground); font-weight: 700; } .sh__past { color: var(--color-on-ground-2); } .sh__say { color: var(--color-on-ground); } .sh__quiet { color: var(--color-on-ground-muted); } .sh__err { color: var(--color-ground-warn); }
-::highlight(copied) { background: var(--color-ground-signal); color: var(--color-accent-ink); }
+::highlight(copied) { background: var(--color-accent); color: var(--color-accent-ink); }
 .sh__caret { box-shadow: inset 0 0 0 1px var(--color-on-ground-muted); }
 .stage:has(textarea:focus) .sh__caret, [data-state="demo"] .sh__caret { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; }
 /* vi commands: the cursor is on a letter, not between two */
@@ -118,7 +120,17 @@ h1 em { display: inline-block; font-style: normal; transform: skewX(-11deg); tra
   .stage > .agent { grid-area: agent; contain: size; height: auto; border-top: 0; border-left: 1px solid var(--color-ground-rule); }
 }
 @media (max-width: 60rem) {
-  .agent { height: 10.5rem; } .agent__note { display: none; } .agent__log > .agent__first { display: block; }
+  /* One exchange at a time, without what was asked of nless once there is an answer */
+  .agent__msg:has(~ .agent__msg--you), .agent__msg--you .agent__who, .agent__msg:has(.agent__said) .agent__call { display: none; } .agent__call + .agent__said { margin-top: 0; }
+  .agent__log:has(.agent__msg) > .agent__first.agent__first { display: none; } .agent__msg--agent .agent__who::after { content: " (scripted)"; color: var(--color-on-ground-muted); font-weight: 400; }
+  .agent__log { gap: var(--space-xs); } .agent__msg--you { padding-block: var(--space-2xs); }
+  /* In the demo it reads downwards: the caption, the conversation once there is one, and what came of it, lit in that order */
+  [data-state="demo"] > .agent { order: -1; height: 10rem; border-top: 0; border-bottom: 1px solid var(--color-ground-rule); }
+  [data-state="demo"] > .agent:not(:has(.agent__msg)) { display: none; }
+  [data-state="demo"][data-ask] > .term { opacity: 0.35; }
+  .stage[data-state="demo"] > .foot { order: -2; }
+  .term { font-size: clamp(0.75rem, 1.8cqi, 1rem); }
+  .agent { height: 12.75rem; } .agent__note { display: none; } .agent__log > .agent__first { display: block; }
   .agent__asks { display: flex; overflow-x: auto; border-top: 1px solid var(--color-ground-rule); }
   .agent__asks button { flex: none; width: auto; border-top: 0; } .agent__asks button + button { border-left: 1px solid var(--color-ground-rule); }
 }
@@ -138,6 +150,19 @@ html[data-full] { overflow: hidden; }
 /* The hand-over after the demo: the caption grows over the terminal and shrinks into the cursor */
 .turn { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-accent); color: var(--color-accent-ink); cursor: text; }
 .turn__say { margin: 0; font-family: var(--font-display); font-stretch: 82%; font-weight: 700; font-size: clamp(3.5rem, 13cqi, 11rem); line-height: 1; white-space: nowrap; }
+/* Before the demo: a still of nless, and the page's one large button over it. A click anywhere plays */
+.invite { position: absolute; inset: 0; display: grid; place-content: center; cursor: pointer; }
+.invite button { border: 0; cursor: pointer; }
+.invite__play { display: flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 72px; padding: 0 1.1em 0 0.9em; background: var(--color-accent); color: var(--color-accent-ink); font-size: clamp(1.5rem, 3cqi, 2rem); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.invite__play svg { flex: none; width: 1.05em; height: 1.05em; fill: currentColor; }
+.invite__play span { transform: translateY(0.06em); }
+.invite:hover .invite__play { background: var(--color-accent-2); }
+.invite:has(.invite__own:hover) .invite__play { background: var(--color-accent); }
+.invite__play:active { transform: translateY(1px); }
+.invite__own { min-height: 52px; padding: 0 var(--space-md); background: var(--color-ground); color: var(--color-on-ground); text-decoration: underline; text-underline-offset: 0.2em; }
+.invite__own:hover { color: var(--color-ground-signal); }
+.invite__own:active { background: var(--color-ground-3); }
+[data-state="invite"] .sh { visibility: hidden; }
 /* In the demo the caption is someone talking you through it: sentences in the reading face, typed out. Not a title, and not a label in the terminal */
 [data-state="demo"] .foot { order: -1; min-height: 76px; padding-left: 0; border-top: 0; background: var(--color-accent); color: var(--color-accent-ink); }
 [data-state="demo"] .foot__say { padding: 0.1em var(--space-md) 0; color: inherit; font-size: clamp(1.375rem, 2.3cqi, 1.625rem); font-weight: 500; line-height: 1.2; text-wrap: balance; }
@@ -150,7 +175,7 @@ html[data-full] { overflow: hidden; }
 [data-state="demo"] .foot { transition: background-color var(--dur-long) var(--ease-out), color var(--dur-long) var(--ease-out); }
 [data-state="demo"][data-watch] .foot { background: color-mix(in oklab, var(--color-accent) 20%, var(--color-ground)); color: var(--color-on-ground-2); }
 .term, .agent { transition: opacity var(--dur-short) var(--ease-out); }
-[data-read] > .term, [data-read] > .agent { opacity: 0.35; }
+[data-read] > .term, [data-read] > .agent, [data-state="invite"] > .term { opacity: 0.35; }
 .foot__acts { display: flex; flex: none; }
 .foot button { min-height: 48px; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-on-ground-2); white-space: nowrap; cursor: pointer; }
 .foot button:hover { background: var(--color-ground-3); color: var(--color-on-ground); }
@@ -161,22 +186,44 @@ html[data-full] { overflow: hidden; }
 [data-state="nless"] .foot { padding-left: 0; }
 .foot kbd { color: var(--color-ground-signal); border-color: var(--color-ground-rule); }
 
-/* What it does, as one row of a table */
-.facts { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; column-gap: var(--space-sm); margin: clamp(var(--space-md), 3svh, var(--space-xl)) 0 0; }
-.facts div { padding-left: var(--space-md); border-left: 1px solid var(--color-rule-strong); line-height: 1.4; }
-.facts dt { font-weight: 700; }
-.facts dd { margin: 0; text-wrap: balance; font-size: 1rem; color: var(--color-muted); }
-.facts dd a { white-space: nowrap; } .facts div:first-child dd { max-width: 15rem; } .facts div:nth-child(4) dd { max-width: 12.5rem; }
-.facts a { color: var(--color-ink); } .facts code, .facts kbd { color: var(--color-ink); }
-
-@media (max-width: 78rem) and (min-width: 40.01rem) {
-  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-md); column-gap: var(--space-md); }
-  .facts div { padding-left: var(--space-sm); }
-}
+/* What it does: a ruled strip of five cells, made as the install box is and joined to the bottom of the terminal */
+.facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border: 1px solid var(--color-rule-strong); border-top: 0; }
+.facts div { padding: var(--space-sm) clamp(var(--space-xs), 1.1vw, var(--space-md)); }
+.facts div + div { border-left: 1px solid var(--color-rule-strong); }
+.facts dt { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-2xs); font-family: var(--font-display); font-size: clamp(1.125rem, 1.65vw, 1.5rem); font-stretch: 82%; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+/* a drawing of what each one does, so that no two cells look alike */
+.facts svg { flex: none; width: 1.1em; height: 1.1em; color: var(--color-accent); }
+.facts dd { margin: 0; text-wrap: balance; font-size: clamp(0.9375rem, 1.2vw, 1rem); line-height: 1.4; color: var(--color-muted); }
+.facts a, .facts kbd { color: var(--color-ink); }
+.facts a { text-decoration-color: var(--color-muted); } .facts a:hover { color: var(--color-accent); text-decoration-color: currentColor; }
+/* The narrowest windows with the install box beside the headline */
+@media (min-width: 60.01rem) and (max-width: 64rem) { h1 { font-size: min(4.8vw, 4svh + 1.5rem); } .facts dt { gap: 0.35em; font-size: 1.0625rem; letter-spacing: -0.02em; white-space: nowrap; } }
+/* Where to go next, on a phone only: there the facts are a screen of their own, away from the commands and the links at the top */
+.next { display: none; gap: var(--space-xs); margin-top: var(--space-lg); }
+.next a { flex: 1 0 auto; display: grid; place-items: center; min-height: 52px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule-strong); font-size: 1.125rem; font-weight: 700; text-decoration: none; color: var(--color-ink); }
+.next a:first-child { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.next a:hover { border-color: var(--color-ink); } .next a:first-child:hover { border-color: var(--color-accent-2); background: var(--color-accent-2); }
+.next a:active { transform: translateY(1px); }
 @media (max-width: 60rem) {
   :root { --gutter: 24px; }
   .head { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-lg); }
   .stage { min-height: 22rem; }
+}
+/* A phone on its side: the demo before the commands, and short enough to be seen whole */
+@media (max-width: 60rem) and (min-width: 40.01rem) and (max-height: 30rem) {
+  .head { display: contents; } .install { order: 1; margin-top: var(--space-md); } main > section { order: 2; }
+  .head__say { padding-block: 0 var(--space-sm); } h1 { font-size: 2.25rem; }
+  .stage:not([data-full]) { flex: none; height: 14rem; min-height: 0; }
+  .next { display: flex; }
+}
+/* Portrait tablets: the commands side by side, and the facts as five ruled rows */
+@media (max-width: 60rem) and (min-width: 40.01rem) {
+  .install ul { display: grid; grid-template-columns: 1fr 1fr; }
+  .install li + li { border-top: 0; border-left: 1px solid var(--color-rule-strong); }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .facts div { display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: center; padding: var(--space-xs) var(--space-md); }
+  .facts div + div { border-left: 0; border-top: 1px solid var(--color-rule-strong); }
+  .facts dt { margin: 0; font-size: 1.25rem; } .facts dd { font-size: 1.0625rem; }
 }
 @media (max-width: 40rem) {
   :root { --gutter: 16px; }
@@ -185,21 +232,39 @@ html[data-full] { overflow: hidden; }
   .mast nav a:nth-child(3) { display: none; }
   .mast { min-height: 44px; } .mast nav { gap: var(--space-sm); }
   .mast__name { font-size: var(--text-lg); gap: var(--space-2xs); } .mast__name svg { width: 25px; height: 22px; }
-  /* A phone scrolls: the headline and a terminal tall enough to use fill the first screen, and installing comes after trying */
-  main { padding-bottom: var(--space-xl); }
-  .head { display: contents; }
-  .head__say { padding-block: var(--space-sm) var(--space-md); }
-  .install { order: 1; margin-top: var(--space-lg); }
-  main > section { order: 2; }
-  h1 { font-size: min(8.4vw, 3.25rem); }
-  .lead { margin-top: var(--space-xs); font-size: 1.0625rem; line-height: 1.35; }
-  .install li { min-height: 44px; } .install code { padding-left: var(--space-sm); font-size: 1rem; } .install button { padding: 0 var(--space-sm); }
+  /* A phone has two screens, in the order of the other sizes: the headline, the commands and the still, which takes the room that is left, then the facts */
+  main { padding-bottom: 0; }
+  .first { flex: none; display: flex; flex-direction: column; min-height: calc(100svh - 44px); }
+  main > section { flex: none; display: flex; flex-direction: column; min-height: 100svh; padding-bottom: var(--space-sm); }
+  .head { gap: var(--space-md); padding: var(--space-sm) 0 var(--space-md); margin: 0; }
+  .head__say { padding: 0; }
+  h1 { font-size: min(12.4vw, 4.5rem); white-space: normal; line-height: 0.98; }
+  .lead { margin-top: var(--space-sm); font-size: 1.0625rem; line-height: 1.35; }
+  .install li { min-height: 44px; } .install__by { margin-left: var(--space-sm); } .install code { font-size: 1rem; } .install button { padding: 0 var(--space-sm); }
   .stage { flex: none; height: clamp(22rem, 100svh - 13rem, 36rem); min-height: 0; }
-  [data-state="nless"].stage:has(> .agent:not([hidden])) { height: clamp(30rem, 100svh - 5rem, 40rem); }
-  .stage.stage[data-full] { flex: none; height: 100dvh; }
-  .agent__msg:has(.agent__said) .agent__call { display: none; } .agent__call + .agent__said { margin-top: 0; }
-  .agent__who { display: none; } .agent__log { gap: var(--space-xs); } .agent__msg--you { padding-block: var(--space-2xs); }
-  .agent { height: 9rem; font-size: 0.9375rem; } [data-state="demo"] .agent { height: 7rem; }
+  .stage:has(> .agent:not([hidden])) { height: clamp(30rem, 100svh - 5rem, 40rem); }
+  .stage.stage[data-full] { flex: none; height: 100dvh; margin: 0; }
+  /* The still, from edge to edge: lit, short, and with its buttons under it, not over it */
+  [data-state="invite"].stage { flex: 1 0 auto; height: auto; margin-inline: calc(-1 * var(--gutter)); border-inline: 0; }
+  [data-state="invite"] > .term { flex: 1 0 calc(6 * var(--row) + 2 * var(--space-sm)); padding: var(--space-sm) var(--gutter); font-size: clamp(0.71875rem, 3.35vw, 0.8125rem); --row: 1.25rem; opacity: 1; color: var(--color-on-ground-2); cursor: pointer; }
+  [data-state="invite"] .term b { color: var(--color-on-ground); } .still__pipe { color: var(--color-ground-signal); font-weight: 700; }
+  .invite { position: static; place-content: stretch; }
+  .invite__play { min-height: 60px; font-size: 1.5rem; }
+  /* Opened, it is the whole screen: the caption on top, and what can be pressed at the bottom, near the thumb */
+  [data-full][data-state="demo"] > .foot { display: contents; }
+  [data-full][data-state="demo"] .foot__say { order: -2; flex: none; height: calc(2.4em + 2 * var(--space-md)); padding: var(--space-md); background: var(--color-accent); color: var(--color-accent-ink); font-size: clamp(1.25rem, 6.2cqi, 1.5rem); transition: background-color var(--dur-long) var(--ease-out), color var(--dur-long) var(--ease-out); }
+  [data-full][data-state="demo"][data-watch] .foot__say { background: color-mix(in oklab, var(--color-accent) 20%, var(--color-ground)); color: var(--color-on-ground-2); }
+  [data-full][data-state="demo"] .foot__acts { order: 3; margin: 0; border-top: 1px solid var(--color-ground-rule); }
+  [data-full][data-state="demo"] .foot button:not(:hover) { color: var(--color-on-ground-2); }
+  [data-full] .foot__full.foot__full { display: inline-flex; } [data-full] .foot__full.foot__full span { display: inline; }
+  [data-full][data-state="demo"] .foot__full { position: absolute; right: 0; bottom: 0; }
+  [data-full] .foot button { min-height: 52px; padding-inline: var(--space-sm); font-size: 1rem; }
+  /* fingers press the words, so the keys can go and all of them fit */
+  [data-full][data-state="nless"] .foot kbd { display: none; } [data-full][data-state="nless"] .foot__acts button { min-width: 44px; padding-inline: 0.4rem; } [data-full][data-state="nless"] .foot__full > span { display: none; }
+  [data-full] .sh { font-size: 0.875rem; --row: 1.3rem; line-height: 1.3rem; }
+  [data-full] .sh__ideas button:nth-child(n) { display: flex; min-height: 56px; border-bottom: 0; align-content: center; } [data-full] .sh__ideas button:last-child { border-bottom: 1px solid var(--color-ground-rule); }
+  [data-full] .sh__ideas button:nth-child(n) code { width: 100%; } [data-full] .sh__ideas button:nth-child(n) span { display: inline; font-size: 0.875rem; line-height: 1.3; color: var(--color-on-ground-muted); }
+  .agent { height: 12rem; }
   .agent__log { padding: var(--space-xs); } .agent__asks button { padding: 0 var(--space-sm); }
   .term { --row: 1.125rem; padding: var(--space-xs); }
   .sh { inset: var(--space-xs); }
@@ -212,8 +277,14 @@ html[data-full] { overflow: hidden; }
   [data-state="demo"] .foot { min-height: 68px; }
   [data-state="demo"] .foot__say { padding-inline: var(--space-sm) 0; font-size: clamp(1rem, 5.6cqi, 1.25rem); }
   [data-state="nless"] .foot__acts { flex: 1; justify-content: space-between; }
-  .facts { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-lg); }
-  .facts div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); padding: var(--space-xs) 0; border: 0; line-height: 1.45; }
-  .facts div:nth-child(n) dd { max-width: none; }
-  .facts div + div { border-top: 1px solid var(--color-rule); }
+  /* the facts: the strip of the larger sizes turned into five rows, edge to edge as the demo is, sharing out the height of the screen */
+  .facts { flex: 1; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; margin-inline: calc(-1 * var(--gutter)); border-inline: 0; }
+  .facts div { position: relative; display: flex; flex-direction: column; justify-content: center; padding: var(--space-2xs) var(--gutter) var(--space-2xs) calc(var(--gutter) + clamp(3.25rem, 17vw, 4.5rem)); }
+  .facts div + div { border-left: 0; border-top: 1px solid var(--color-rule-strong); }
+  .facts svg { position: absolute; left: var(--gutter); top: 50%; width: clamp(2.25rem, 11.5vw, 3rem); height: auto; stroke-width: 1.3; transform: translateY(-50%); }
+  .facts dt { margin: 0; font-size: min(9.6vw, 2.5rem); line-height: 1.05; letter-spacing: -0.02em; white-space: nowrap; }
+  .facts dd { margin-top: var(--space-3xs); font-size: clamp(1rem, 4.4vw, 1.125rem); line-height: 1.35; }
+  .facts dd a { padding-block: 0.875rem; white-space: nowrap; }
+  .next { display: flex; }
 }
+@media (max-width: 22rem) { .facts dd a { white-space: normal; } }

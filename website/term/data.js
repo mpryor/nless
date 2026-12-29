@@ -68,16 +68,17 @@ export function ordersJson() {
 
 const SPOTS = [['/cart', 30], ['/search', 28], ['/products', 24], ['/checkout', 11], ['/login', 7]], DOWN = [500, 502, 503];
 const HEX = Array.from({ length: 4096 }, (_, i) => i.toString(16).padStart(3, '0'));
-/** The log of pod1234: a request in JSON on each line, without end. The lines of one call are written now. */
+/** The log of pod1234: a request in JSON on each line, without end. The lines of one call are written now.
+ *  There is something to find in it: three in ten checkouts wait five seconds for an answer, and give up. */
 export function podLog() {
-  const d = dice(5);
+  const d = dice(3);
   return (n) => {
     const time = new Date().toISOString().slice(0, 19);
     let out = '';
     for (let i = 0; i < n; i++) {
-      const path = d.pick(SPOTS), fail = d.next() < (path === '/checkout' ? 0.3 : 0.03), missing = !fail && d.next() < 0.04;
-      const status = fail ? d.of(DOWN) : missing ? 404 : 200;
-      out += `{"time":"${time}Z","level":"${fail ? 'error' : missing ? 'warn' : 'info'}","path":"${path}","status":${status},"ms":${fail ? d.int(900, 5000) : d.int(4, 240)},"method":"${path === '/checkout' || path === '/login' ? 'POST' : 'GET'}","bytes":${fail ? d.int(90, 400) : d.int(800, 36000)},"client":"${d.of(NETS)}.${d.int(2, 250)}","trace":"${d.of(HEX)}${d.of(HEX)}${d.of(HEX)}"}\n`;
+      const path = d.pick(SPOTS), gaveUp = path === '/checkout' && d.next() < 0.3, fail = gaveUp || d.next() < 0.01, missing = !fail && d.next() < 0.04;
+      const status = gaveUp ? 504 : fail ? d.of(DOWN) : missing ? 404 : 200;
+      out += `{"time":"${time}Z","level":"${fail ? 'error' : missing ? 'warn' : 'info'}","path":"${path}","status":${status},"ms":${gaveUp ? d.int(5000, 5009) : fail ? d.int(300, 1900) : d.int(4, 240)},"method":"${path === '/checkout' || path === '/login' ? 'POST' : 'GET'}","bytes":${fail ? d.int(90, 400) : d.int(800, 36000)},"client":"${d.of(NETS)}.${d.int(2, 250)}","trace":"${d.of(HEX)}${d.of(HEX)}${d.of(HEX)}"}\n`;
     }
     return out;
   };
