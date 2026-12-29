@@ -140,7 +140,7 @@ html[data-full] { overflow: hidden; }
 .turn__say { margin: 0; font-family: var(--font-display); font-stretch: 82%; font-weight: 700; font-size: clamp(3.5rem, 13cqi, 11rem); line-height: 1; white-space: nowrap; }
 /* In the demo the caption is someone talking you through it: sentences in the reading face, typed out. Not a title, and not a label in the terminal */
 [data-state="demo"] .foot { order: -1; min-height: 76px; padding-left: 0; border-top: 0; background: var(--color-accent); color: var(--color-accent-ink); }
-[data-state="demo"] .foot__say { padding: 0.1em var(--space-md) 0; color: inherit; font-size: clamp(1.375rem, 2.3cqi, 1.875rem); font-weight: 500; line-height: 1.2; text-wrap: balance; }
+[data-state="demo"] .foot__say { padding: 0.1em var(--space-md) 0; color: inherit; font-size: clamp(1.375rem, 2.3cqi, 1.625rem); font-weight: 500; line-height: 1.2; text-wrap: balance; }
 .foot__rest { visibility: hidden; }
 /* out of the line, or a word could break at it */
 .foot__caret { position: absolute; width: 0.5em; height: 1.05em; background: currentColor; }
