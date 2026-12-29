@@ -1,6 +1,7 @@
 // The terminal in the page: plays a short demo in the real nless, then is a shell.
 import { Files } from './wasi.js';
 import { questions } from './agent.js';
+import { settle } from './cluster.js';
 import { load, run } from './nless.js';
 import { HELP, IDEAS, RATE, ROWS, command, complete, fill, isStream, needsLarge, parse, prepare } from './shell.js';
 import { vi } from './vi.js';
@@ -10,29 +11,44 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const BOLD = 1, DIM = 2, ITALIC = 4, UNDER = 8, REVERSE = 64;
 const SHIFT = 1, CTRL = 2, ALT = 4;
 
-// `say` is shown, and with `read` there is time to read it before anything moves; `hold` is time to look at the result
+// `say` is typed out, as someone beside you would say it, and with `read` nothing moves until it is read; `hold` is time to look at the result;
+// `raw` is a command without nless, for what it is like before, and `again` is the last command with something added
 const DEMO = [
-  { type: 'kubectl logs -f pod1234 | nless', say: 'Pipe a log into nless', read: 1300 },
-  { hold: 4800, say: `${RATE.toLocaleString('en')} lines a second, each field in a column` },
-  { say: 'Move to the path column', read: 1300 }, { key: 'l', hold: 700 }, { key: 'l', hold: 1500 },
-  { key: 'U', hold: 5600, say: 'Press U to count the rows of each path, live', read: 2000 },
+  { type: 'kubectl logs -f pod1234', raw: true, hold: 3200, say: 'Let’s say you have a log.', read: true },
+  { stop: true, hold: 300 },
+  { say: 'But what if you want to analyze it?', read: true, hold: 500 },
+  { again: ' | nless', say: 'Try that again, with nless.', read: true },
+  { hold: 4800, say: () => {
+    const all = `nless turns ${RATE.toLocaleString('en')} logs a second into a table`, able = 'can be sorted, filtered, searched, and more';
+    return tight() ? [`${all}.`, `It ${able}.`] : [`${all} that ${able}.`];
+  } },
+  { say: 'Let’s move over to the path column.', read: true }, { key: 'l', hold: 700 }, { key: 'l', hold: 1500 },
+  { key: 'U', hold: 5600, say: 'Now press U. It counts each path, live.', read: true },
   { quit: true },
-  { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Open a file the same way', read: 1300 },
-  { hold: 4200, say: `${ROWS.toLocaleString('en')} requests, and the format was recognized` },
-  { keys: ':filter status ^5', hold: 1100, say: 'Keep only the server errors', read: 1500 },
-  { key: 'Enter', hold: 4600, say: 'The errors open in a tab of their own' },
+  { type: 'tail access.log', raw: true, hold: 2400, say: 'Files work too. Here’s the end of an access log.', read: true },
+  { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Now open all of it in nless.', read: true },
+  { hold: 4200, say: () => {
+    const all = `${ROWS.toLocaleString('en')} requests.`;
+    return tight() ? [all, 'nless inferred the format and made columns, again.'] : [`${all} nless inferred the format and turned them into columns, again.`];
+  } },
+  { keys: ':filter status ^5', hold: 1100, say: 'Let’s keep only the server errors.', read: true },
+  { key: 'Enter', hold: 4600, say: 'There they are, in a tab of their own.' },
   { quit: true },
-  { type: 'kubectl get pods | nless --listen', say: 'Let an AI agent work beside you', read: 1600 },
-  { hold: 3400, say: 'It sees the table that you see' },
-  { ask: 0, say: 'Ask it a question', read: 1000 },
-  { hold: 5200, say: 'Its answer is a view, in a tab you can check' },
-  { ask: 1, say: 'Ask it another', read: 1000 },
-  { hold: 5200, say: 'It can point at the row it means' },
+  { type: 'kubectl get pods | nless --listen', settle: true, say: 'You can bring an AI agent along, too.', read: true },
+  { hold: 3400, say: 'It sees the same table you do.' },
+  { ask: 0, say: 'Ask it what’s broken.', read: true },
+  { hold: 5200, say: 'It answers with a view, so you can check it.' },
+  { ask: 1, say: 'Now ask which pod restarts the most.', read: true },
+  { hold: 5200, say: 'It even puts your cursor on the row.' },
 ];
+// after the last letter of a caption, before the eye is sent to the terminal
+const READ = 800;
 // Colours nless takes from no theme: its background, its active tab, and its notices
 const PALETTE = { '#121212': '', '#0178d4': 'var(--color-accent)', '#343f49': 'var(--color-ground-3)' };
 const colour = (c) => PALETTE[c?.toLowerCase()] ?? c;
 const narrow = () => innerWidth < 640;
+// Where a long caption takes more than the two lines its band has room for, and is said in two parts
+const tight = () => innerWidth < 1000;
 // An icon, drawn in the lines of those on the rest of the page
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 20 20', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true' })) s.setAttribute(k, v); s.append(...d.split('|').map((one) => { const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', one); return p; })); return s; };
 const ICONS = { you: 'M10 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z|M3 17.5c0-3.3 3-5 7-5s7 1.7 7 5', agent: 'M8.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z|M15.5 12.5v5|M13 15h5', larger: 'M12 3h5v5M17 3l-5.5 5.5M8 17H3v-5M3 17l5.5-5.5', smaller: 'M17 8.5h-5.5V3M11.5 8.5L17 3M3 11.5h5.5V17M8.5 11.5L3 17' };
@@ -546,7 +562,6 @@ export function terminal(root) {
 
   // ---- the hand-over: the caption grows over the terminal, says whose turn it is, and shrinks into the cursor
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const shown = (node) => node.offsetWidth > 0;
   const cover = el('div', 'turn'), words = el('p', 'turn__say', 'Your turn');
   cover.setAttribute('aria-hidden', 'true');
   cover.append(words);
@@ -580,8 +595,8 @@ export function terminal(root) {
   const ready = () => { print('Your turn. This is nless itself, with made-up files, a machine and a cluster to look into. Try one, or type "help":', 'sh__say'); ideas(); show(); };
   function skip() {
     if (!playing) return;
-    const from = boxOf(shown(say) ? say : foot), leading = cover.isConnected;
-    round++; turn++; playing = false;
+    const from = boxOf(foot), leading = cover.isConnected;
+    round++; turn++; playing = false; root.removeAttribute('data-read');
     if (app) close();
     clearInterval(stream); stream = undefined; busy = false;
     past.textContent = ''; history.length = 0; back = 0; lineKeys.fresh(); set('');
@@ -589,10 +604,20 @@ export function terminal(root) {
     if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
     if (leading) lift(); else lead(from, 350);
   }
-  // each caption is wiped in from the left, so that a new one is seen
-  const caption = (text) => {
-    say.textContent = text;
-    if (!still()) say.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  // the rest of the sentence is there but unseen, so that no word jumps to the next line while it is typed
+  const caption = async (text, on) => {
+    const told = el('span'), rest = el('span', 'foot__rest', text);
+    const mark = el('span', 'foot__caret');
+    say.replaceChildren(told, rest, mark);
+    root.removeAttribute('data-watch');
+    for (let i = 1; i <= text.length; i++) {
+      told.textContent = text.slice(0, i); rest.textContent = text.slice(i);
+      // after the last letter, wherever its line is
+      const box = say.getBoundingClientRect(), end = [...told.getClientRects()].at(-1);
+      if (end) mark.style.transform = `translate(${end.right - box.left}px, ${end.top - box.top}px)`;
+      await wait(/[.,]/.test(text[i - 1]) && text[i] === ' ' ? 260 : 24 + Math.random() * 22);
+      if (!on()) return;
+    }
   };
   async function play() {
     if (app || stream || busy || playing) return;
@@ -604,24 +629,31 @@ export function terminal(root) {
       await Promise.all([load(), wait(500)]);
       for (const s of DEMO) {
         if (!on()) return;
-        if (s.say) caption(s.say);
-        if (s.read) { await wait(s.read); if (!on()) return; }
-        if (s.type) {
-          for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
+        // what a caption says about a result is read with the result in view
+        root.toggleAttribute('data-read', !!s.read);
+        for (const text of typeof s.say === 'function' ? s.say() : s.say ? [s.say] : []) { await caption(text, on); if (!on()) return; await wait(READ); if (!on()) return; }
+        root.removeAttribute('data-read');
+        root.toggleAttribute('data-watch', true);
+        if (s.stop && stream) stop();
+        if (s.type || s.again) {
+          if (s.again) { set(history.at(-1)); await wait(700); if (!on()) return; }
+          for (const c of s.again ?? (typeof s.type === 'function' ? s.type() : s.type)) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
           await wait(800); if (!on()) return;
+          if (s.settle) settle();
           await submit(); if (!on()) return;
-          if (!app) throw new Error('nless.wasm');
+          if (!app && !s.raw) throw new Error('nless.wasm');
         }
         if (s.keys) for (const c of s.keys) { app.key(c); step(); await wait(130); if (!on()) return; }
         if (s.key) { app.key(s.key); step(); }
         if (s.ask !== undefined && app.questions) { await question(app.questions[s.ask], true); if (!on()) return; }
         if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(450); if (!on()) return; }
-        if (s.hold) await wait(s.hold);
+        if (s.quit) past.textContent = '';
+        if (s.hold) await wait(s.say && !s.read ? s.hold - 1500 : s.hold);
       }
       if (!on()) return;
-      await lead(boxOf(shown(say) ? say : foot), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
+      await lead(boxOf(foot), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
       return;
-    } catch { if (!on()) return; print('The demo could not be loaded. The shell still works, and nless will be tried again.', 'sh__err'); }
+    } catch { if (!on()) return; root.removeAttribute('data-read'); print('The demo could not be loaded. The shell still works, and nless will be tried again.', 'sh__err'); }
     if (!on()) return;
     playing = false; history.length = 0; ready(); chrome();
   }
