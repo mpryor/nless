@@ -1253,13 +1253,20 @@ fn header_positions(table: &[&str]) -> Vec<usize> {
     // two names in one column that each stand over a word of most rows are
     // two columns run together by a value too wide for its own (a large VSZ
     // in `ps aux`): where they start says nothing then.  (One row alone can
-    // end where a name does by chance.)
-    let over_a_word = |(s, e): (usize, usize)| {
+    // end where a name does by chance.)  A word that starts where the one
+    // does and ends where the other does is a value of one column, whose
+    // name has two words: `CONTAINER ID` is as long as the IDs under it.
+    let over_a_word = |names: &[(usize, usize)], k: usize| {
+        let (s, e) = names[k];
         let n = rows
             .iter()
             .filter(|r| {
                 let at = |i: usize| r.get(i).is_some_and(|&c| c != ' ');
-                at(s) && (s == 0 || !at(s - 1)) || at(e) && !at(e + 1)
+                let (starts, ends) = (|s: usize| at(s) && (s == 0 || !at(s - 1)), |e: usize| at(e) && !at(e + 1));
+                let one = |s: usize, e: usize| starts(s) && ends(e) && (s..=e).all(at);
+                let next = names.get(k + 1).is_some_and(|n| one(s, n.1));
+                let before = k > 0 && one(names[k - 1].0, e);
+                starts(s) && !next || ends(e) && !before
             })
             .count();
         rows.len() > 1 && n * 2 > rows.len()
@@ -1278,7 +1285,7 @@ fn header_positions(table: &[&str]) -> Vec<usize> {
             }
             names.push((start, i - 1));
         }
-        if names.iter().filter(|&&n| over_a_word(n)).count() > 1 {
+        if (0..names.len()).filter(|&k| over_a_word(&names, k)).count() > 1 {
             return vec![];
         }
     }
