@@ -47,7 +47,7 @@ preamble2: Python takes the title line for the header (Some, tool, v1.2 output) 
 docker: Python splits CONTAINER ID into two columns and each row on single spaces, so the cells stand under the wrong names and the last one takes the rest; the header names seven columns and the rows are cut where those start
 numeric_sort: the file has no header: the columns are numbered (-s col2) and matt,1 is a row; Python took it for the header
 custom_shape: the lines have no header: the columns are numbered and the first line is a row; Python took it for the header
-iso_logs: as custom_shape
+iso_logs: every line is in the format ISO 8601 + Level, which names the columns; Python split the lines on spaces and took the first for the header
 nginx_err: as custom_shape
 nginx: as custom_shape: the columns in the message
 apache: --no-tui reads a log by its format, as the TUI does when it opens the file; Python split it on spaces, or printed it as it was. stderr names the format
@@ -63,3 +63,5 @@ ex_history: the list of commands has `set max-lines`, `set max-memory` and `set 
 help_tab2: the list of commands is longer by the memory commands (`limit <size>`, `limit <N|size> pause`, `limit <N|size> disconnect`, `disconnect`, `prof`, `prof table`, `set max-memory` and `set at-limit` among them), `header`, `noheader`, `audit` and the marks, which have a section before "Columns", so the scroll bar's thumb is shorter and higher
 coldelim_json: `d json` takes its keys from the whole column, so a column with no JSON says "The column holds no JSON object or array" in place of "Selected cell does not contain a JSON object or array"
 wide: no column's name holds `c1` or `c5` (they are `col1`, `col5`), and a `-c` that matches nothing is an error; Python wrote a blank line for each row
+time_window: Python wrote every row, whatever the window: -w works in the app only, and is an error with --no-tui
+view_unparsed: Python took the first of the lines left out for a header, and showed 100 of the 101
