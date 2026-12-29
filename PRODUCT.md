@@ -7,7 +7,7 @@
 web
 
 ## Stack
-Marketing site: delegated, static HTML/CSS with a little plain JavaScript in `website/`, no build step except the nless WebAssembly (`scripts/build-web.sh`), hosted on its own domain at nless.dev. The documentation stays on MkDocs at https://mpryor.github.io/nless/.
+Marketing site: delegated, static HTML/CSS with a little plain JavaScript in `website/`, no build step except the nless WebAssembly (`scripts/build-web.sh`), hosted on its own domain at nless.dev. The documentation stays on MkDocs at https://docs.nless.dev/.
 
 ## Users
 People who work in a terminal and need to explore tabular data there: server logs, `kubectl` output, CSV exports, CI output, API responses. Often the data is still arriving. (Inferred from the README.)

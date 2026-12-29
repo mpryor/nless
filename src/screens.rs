@@ -366,7 +366,7 @@ const LOGO: [&str; 7] = [
 
 const LINKS: [(&str, &str); 4] = [
     ("GitHub", "https://github.com/mpryor/nless"),
-    ("Docs", "https://mpryor.github.io/nless/"),
+    ("Docs", "https://docs.nless.dev/"),
     ("Report Issue", "https://github.com/mpryor/nless/issues"),
     ("Author", "https://mpryor.dev"),
 ];
