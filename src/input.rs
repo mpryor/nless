@@ -1021,6 +1021,17 @@ impl Fed {
     }
 }
 
+/// Read stdin as far as it goes now, and end it.  The page feeds an app
+/// between its turns; a replay has none, and would wait for ever.
+#[cfg(target_os = "wasi")]
+pub fn feed_stdin() {
+    let Some(mut fed) = FED.take() else { return };
+    let mut text = vec![];
+    let error = std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut text).err().map(|e| e.to_string());
+    fed.feed(&text);
+    let _ = fed.tx.send(Event::Done { source: fed.source, error });
+}
+
 /// Start reading stdin, a file or a command on a thread.
 pub enum Source {
     Stdin,

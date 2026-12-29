@@ -43,3 +43,10 @@ jobs:
 
       - name: Build nless for the website
         run: scripts/build-web.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run it
+        run: timeout 60 node web/test.mjs

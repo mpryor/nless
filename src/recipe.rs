@@ -456,8 +456,10 @@ pub fn export_command(app: &mut App, args: &str) {
         Ok(recipe) => {
             let rows = recipe.pointer("/output/rows").and_then(J::as_u64).unwrap_or(0) as usize;
             let lines = recipe.pointer("/source/lines").and_then(J::as_u64).unwrap_or(0) as usize;
+            // (what was piped in has no path to read again)
+            let piped = if recipe["source"]["path"].is_null() { "COMMAND | " } else { "" };
             let msg = format!(
-                "Wrote recipe to {path}: {} rows from {} lines, checked against the input.\nRebuild it with: nless --replay {path}",
+                "Wrote recipe to {path}: {} rows from {} lines, checked against the input.\nRebuild it with: {piped}nless --replay {path}",
                 crate::app::commas(rows),
                 crate::app::commas(lines)
             );
@@ -568,6 +570,8 @@ pub fn replay(recipe: &J, source: Option<&str>) -> Replay {
     };
     let mut app = App::new(opts, false);
     app.open_initial();
+    #[cfg(target_os = "wasi")]
+    crate::input::feed_stdin();
     drive(&mut app, recipe, &mut out);
     out
 }
