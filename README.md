@@ -28,7 +28,7 @@
   <a href="#installation">Install</a>
 </p>
 
-**nless** is a TUI pager for exploring and analyzing tabular data with vi-like keybindings. Pipe in anything and nless infers the structure so you can filter, sort, pivot, and reshape without config. Works with CSV, TSV, JSON, logs, and any delimited output.
+**nless** is a TUI for analyzing CSV files, logs, JSON and command output in the terminal, with vi-like keys. Open a file or pipe in a command, and nless works out the columns, so you can filter, sort, group and total them without any setup. See how to [analyze log files](https://docs.nless.dev/analyze-logs/) and [analyze CSV files](https://docs.nless.dev/analyze-csv/).
 
 ## Installation
 

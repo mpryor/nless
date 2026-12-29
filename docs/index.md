@@ -18,6 +18,7 @@ To try nless without installing it, open [nless.dev](https://nless.dev/), where 
 
 - [Getting started](getting-started.md): the first keys to know
 - [How do I…?](how-to.md): short answers to common tasks
+- [Analyze log files](analyze-logs.md) and [analyze CSV files](analyze-csv.md): the questions people ask of them, with the answers
 - [Tutorials](tutorials/index.md): one subject at a time, with files to try it on
 - [Command-line options](command-line.md), [keys](keybindings.md) and [commands](commands.md): the reference
 
