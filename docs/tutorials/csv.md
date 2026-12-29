@@ -1,3 +1,8 @@
+---
+title: "Explore a CSV file in the terminal"
+description: "Open a CSV file in the terminal with nless and sort, search and filter it, step by step, with a sample file."
+---
+
 # Explore a CSV file
 
 Create a file called `orders.csv`:

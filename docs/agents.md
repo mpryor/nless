@@ -1,3 +1,8 @@
+---
+title: "Let an AI agent work in your terminal pager"
+description: "Let an AI agent such as Claude Code read the table you are looking at in nless and open filtered, grouped or sorted views that you can check."
+---
+
 # Working with an agent (experimental) { #agent-control-experimental }
 
 nless can let an AI agent such as Claude Code drive a session **you are looking at**. The agent reads the columns, filters and cursor position you see, then opens new filtered, grouped or sorted views in a buffer group of its own. Everything it does is in a log you can open with `o`, and you can explore, extend or close any tab the agent opens.

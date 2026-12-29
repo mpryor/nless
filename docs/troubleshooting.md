@@ -1,3 +1,7 @@
+---
+description: "What to do when nless splits columns in the wrong places, leaves lines out or shows something you did not expect."
+---
+
 # Troubleshooting
 
 ## The columns are wrong

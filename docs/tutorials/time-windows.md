@@ -1,3 +1,8 @@
+---
+title: "Filter logs by time"
+description: "Narrow a stream to its last few minutes in nless, or a file by a column of timestamps."
+---
+
 # Work with time
 
 nless records when each row arrived, so a stream can be narrowed to its last few minutes. The same works on a timestamp column of a file.

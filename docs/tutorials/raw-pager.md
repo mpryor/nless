@@ -1,3 +1,7 @@
+---
+description: "Read plain text in nless, without columns: when a file opens that way, and how to ask for it."
+---
+
 # Read plain text
 
 When nless finds no delimiter, or when you ask for it, a file opens in **raw mode**: plain text, with no columns. Skipping the columns also makes it the quickest way to open a very large file.

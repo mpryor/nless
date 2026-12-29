@@ -1,3 +1,8 @@
+---
+title: "Getting started: view a CSV, JSON or log file"
+description: "Install nless, open a first CSV, JSON or log file in the terminal, and sort, filter and group it with single keys."
+---
+
 # Getting started
 
 ## Install { #installation }

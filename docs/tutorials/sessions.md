@@ -1,3 +1,7 @@
+---
+description: "Save the tabs, filters, sorts and highlights you have open on a file in nless, and go on from there later."
+---
+
 # Save and resume a session
 
 A session saves everything you have open on a file: the groups and buffers, filters, sort, visible columns, highlights, delimiter, search and cursor position. When you open the file again, nless offers to load it. To save the settings of one buffer for use on any data, use a [view](views.md).

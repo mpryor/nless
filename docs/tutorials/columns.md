@@ -1,3 +1,7 @@
+---
+description: "Hide, show, pin and reorder the columns of a wide table in the terminal with nless."
+---
+
 # Show, pin and move columns
 
 Create a file called `employees.csv`:

@@ -1,3 +1,7 @@
+---
+description: "Keep several searches on screen at once in nless, each in a color of its own."
+---
+
 # Pin highlights
 
 A search can be pinned as a colored highlight, and several can be on screen at once.

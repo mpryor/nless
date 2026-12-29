@@ -1,3 +1,8 @@
+---
+title: "Analyze a CSV file with an AI agent in your terminal"
+description: "Ask an AI agent such as Claude Code about the table you have open in nless, and check the views it opens."
+---
+
 # Work with an agent
 
 An AI agent such as Claude Code can work in the nless you are looking at. You ask a question in words; the agent reads the columns and filters of your session and opens the answer as a new tab in a group of its own, and a log keeps the steps it took. The tab is an ordinary buffer: you can check it, carry on from it, or close it.

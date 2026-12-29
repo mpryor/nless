@@ -1,3 +1,7 @@
+---
+description: "How nless works inside: from the input to the screen, for anyone about to change its code."
+---
+
 # Internals
 
 How nless works inside, for anyone about to change it. `spec/` in the repository describes the behaviour itself in much more detail.

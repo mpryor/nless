@@ -1,3 +1,8 @@
+---
+title: "Parse a log into columns with a regex"
+description: "Split a log that has no known format into columns with a regex: each named group becomes a column in nless."
+---
+
 # Parse text with a regex
 
 When a log has no format that nless knows, a regex can split it. Each named group in the pattern becomes a column.

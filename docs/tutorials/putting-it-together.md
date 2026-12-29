@@ -1,3 +1,8 @@
+---
+title: "Investigate a log from start to end"
+description: "One investigation in the terminal with nless: split a log, find its errors, see who runs into them, check the count and export the rows."
+---
+
 # Putting it all together
 
 One investigation from start to end: split a log, find its errors, see who runs into them, check the count and export the rows. Create a file called `app.log`:

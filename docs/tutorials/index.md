@@ -1,4 +1,6 @@
 ---
+title: "Tutorials: CSV, JSON, logs and kubectl in the terminal"
+description: "Short tutorials for nless, each with its own data: explore a CSV file, read JSON and YAML, parse logs, follow live output and check your numbers."
 index: true
 ---
 

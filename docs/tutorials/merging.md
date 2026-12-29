@@ -1,3 +1,8 @@
+---
+title: "Merge CSV and log files into one table"
+description: "Read several CSV or log files as one table in the terminal, with a column that says which file each row came from."
+---
+
 # Merge files
 
 Several files can be read as one table, in order of arrival, with a `_source` column that says which file each row came from.

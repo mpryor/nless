@@ -1,3 +1,7 @@
+---
+description: "Write the rows on screen, with their columns and order, from nless to a file."
+---
+
 # Export results
 
 `W` writes the view on screen to a file: its rows, its columns and its order.

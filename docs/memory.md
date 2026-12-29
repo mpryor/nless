@@ -1,3 +1,7 @@
+---
+description: "How much of a stream nless keeps, and how to limit it by lines or by memory when the stream never ends."
+---
+
 # Memory and limits
 
 nless keeps every line it reads, so a stream that never ends (`kubectl get events -w`, `tail -f`) takes more memory the longer it runs. Nothing is dropped unless you set a limit, as a number of lines or an amount of memory. When the limit is reached, nless does one of three things:

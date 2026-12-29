@@ -1,3 +1,8 @@
+---
+title: "nless compared with lnav, VisiData, csvlens and Toolong"
+description: "How nless differs from lnav, VisiData, csvlens and Toolong, and when the other tool is the better choice."
+---
+
 # How nless compares
 
 These summaries cover what sets nless apart from each tool, and when the other tool is the better choice. The [feature table](https://github.com/mpryor/nless#alternatives) has the side-by-side view.

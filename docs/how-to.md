@@ -1,3 +1,8 @@
+---
+title: "How to sort, filter and group data in the terminal"
+description: "Short answers for working with CSV, JSON and logs in the terminal: which requests failed, how to total a column, and how to do it without opening the app."
+---
+
 # How do I…?
 
 Short answers to common tasks, in the app and on the command line. To run them, download [orders.csv](samples/orders.csv), [payments.csv](samples/payments.csv), [access.log](samples/access.log), [pods.txt](samples/pods.txt) and [events.jsonl](samples/events.jsonl) into one folder. The output shown is checked against nless with every change to it.

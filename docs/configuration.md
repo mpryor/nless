@@ -1,3 +1,8 @@
+---
+title: "Configuration, themes and keymaps"
+description: "Where nless keeps its settings, and how to change its theme, its keymap and its log formats."
+---
+
 # Configuration
 
 nless stores configuration and history files in `~/.config/nless/`.

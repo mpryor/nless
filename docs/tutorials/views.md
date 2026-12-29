@@ -1,3 +1,7 @@
+---
+description: "Save the filter, sort and columns of a table in nless and use them on other data."
+---
+
 # Reuse a view
 
 A **view** saves the settings of one buffer, such as its filter, sort and visible columns, for use on any other data.

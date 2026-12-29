@@ -1,3 +1,7 @@
+---
+description: "Find a key or a command in nless, change its settings and use it with the mouse."
+---
+
 # Help, settings and the mouse
 
 ## Find a key

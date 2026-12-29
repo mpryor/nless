@@ -1,3 +1,8 @@
+---
+title: "Recipes: a view someone else can reproduce"
+description: "A recipe is a small JSON file that says how a view was made, so that someone else can rebuild it from the same input."
+---
+
 # Recipes
 
 A recipe is how you hand someone a result they can reproduce. `:recipe` writes a small JSON file describing how the current view is made from its input: the delimiter, the extracted and computed columns, the filters, the grouping, the sort and the visible columns. It holds no rows from your data.

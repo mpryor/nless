@@ -1,3 +1,8 @@
+---
+title: "Read log files as columns"
+description: "nless recognizes common log formats, such as syslog and web server logs, and shows their parts as columns in the terminal."
+---
+
 # Recognize log formats
 
 nless detects common log formats when it opens your data, and applies the right regex delimiter. Press `D` to choose another.
