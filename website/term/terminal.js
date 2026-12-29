@@ -607,10 +607,14 @@ export function terminal(root) {
   // the rest of the sentence is there but unseen, so that no word jumps to the next line while it is typed
   const caption = async (text, on) => {
     const told = el('span'), rest = el('span', 'foot__rest', text);
-    say.replaceChildren(told, el('span', 'foot__caret'), rest);
+    const mark = el('span', 'foot__caret');
+    say.replaceChildren(told, rest, mark);
     root.removeAttribute('data-watch');
     for (let i = 1; i <= text.length; i++) {
       told.textContent = text.slice(0, i); rest.textContent = text.slice(i);
+      // after the last letter, wherever its line is
+      const box = say.getBoundingClientRect(), end = [...told.getClientRects()].at(-1);
+      if (end) mark.style.transform = `translate(${end.right - box.left}px, ${end.top - box.top}px)`;
       await wait(/[.,]/.test(text[i - 1]) && text[i] === ' ' ? 260 : 24 + Math.random() * 22);
       if (!on()) return;
     }
