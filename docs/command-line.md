@@ -21,7 +21,7 @@ The examples use small sample files: [orders.csv](samples/orders.csv), [access.l
 
 ### `FILENAME` { #filename }
 
-One or more files. Several files open as a [group](tutorials/terminology.md#buffer-groups) each. With [`--no-tui`](#no-tui) only the first is read.
+One or more files. Several files open as a [group](tutorials/terminology.md#buffer-groups) each. [`--no-tui`](#no-tui) takes one, or several with [`--merge`](#merge).
 
 ```bash
 nless access.log orders.csv
@@ -35,7 +35,11 @@ Reads two or more files as one table, with a `_source` column that says which fi
 nless --merge web.log worker.log
 ```
 
-This is for the app. It does not work with `--no-tui`, or with the output piped to another program and a filter, sort or column option given: see [Troubleshooting](troubleshooting.md#merge-prints-nothing).
+The first file names the columns. With `--no-tui` the files are written as one table, with `_source` as its first column, in the order you name them:
+
+```bash
+nless --no-tui --merge -f 'level=ERROR' web.log worker.log
+```
 
 ### `--table N` { #table }
 
@@ -210,7 +214,7 @@ order_id,customer,status
 
 ### `-w`, `--time-window WINDOW` { #time-window }
 
-In the app, shows only the rows that arrived in the last stretch of time: `30s`, `5m`, `1h`. End it with `+` to keep the window moving. Put a column first to go by its timestamps. It has no effect with `--no-tui`. See [Work with time](tutorials/time-windows.md#filtering-by-time-window).
+In the app, shows only the rows that arrived in the last stretch of time: `30s`, `5m`, `1h`. End it with `+` to keep the window moving. Put a column first to go by its timestamps. It is an error with `--no-tui`. See [Work with time](tutorials/time-windows.md#filtering-by-time-window).
 
 ```bash
 kubectl get events -w | nless -w '5m+'
@@ -291,7 +295,7 @@ nless --tui -f 'status=shipped' orders.csv | wc -l
 | `csv` | Comma-separated, with a header. The default. Lines end in CRLF, as [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180) has it |
 | `tsv` | Tab-separated, with a header |
 | `json` | One JSON object to a line. Every value is a string |
-| `raw` | The lines as they were read |
+| `raw` | The lines as they were read, those that the filters keep. `-c` and `-F` are errors with it |
 | `markdown` | A Markdown table, lined up |
 | `html` | An HTML `<table>` |
 

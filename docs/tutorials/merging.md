@@ -28,7 +28,7 @@ Merge them from the command line:
 nless -m web.log worker.log
 ```
 
-This opens the app. `--merge` does not work with `--no-tui` yet: see [Troubleshooting](../troubleshooting.md#merge-prints-nothing).
+This opens the app. With `--no-tui` the same table is written out.
 
 The merged view has the rows of both, in order of arrival, with `_source` pinned on the left. You can filter by `_source` to isolate one file's data (e.g. `f` on the `_source` column, then type `web.log`).
 
