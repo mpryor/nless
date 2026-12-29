@@ -1,3 +1,7 @@
+---
+description: "Limit how many lines nless keeps of a stream that never ends, such as tail -f or kubectl get events -w."
+---
+
 # Bound an endless stream
 
 A stream such as `kubectl get events -w` or `tail -f` never ends, and nless keeps every line it reads, so the longer it runs the more memory it takes. Nothing is dropped unless you say so.

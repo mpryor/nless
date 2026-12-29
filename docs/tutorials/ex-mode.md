@@ -1,3 +1,7 @@
+---
+description: "Type commands by name in nless, such as conditions over several columns, which no key can do."
+---
+
 # Type commands in ex mode
 
 Press `:` for a prompt that takes commands by name. Most of what the keys do can be typed there, and some things, such as conditions over several columns, can only be typed.

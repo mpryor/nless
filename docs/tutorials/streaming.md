@@ -1,3 +1,8 @@
+---
+title: "Follow live output: tail -f with sort and filter"
+description: "Read a pipe or a running command in nless while it writes, with your sort, filters and counts kept up to date."
+---
+
 # Follow live output
 
 nless reads from pipes and shell commands while they run. New lines are **highlighted in green** until you press `x`.

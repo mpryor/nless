@@ -1,3 +1,7 @@
+---
+description: "The words the nless documentation uses: buffers, groups, and the others you meet in the app."
+---
+
 # Buffers, groups and other terms
 
 nless shows data in **buffers**, and keeps the buffers of one input together in a **group**. The rest of the documentation uses these words, and the ones in the table at the end of this page.

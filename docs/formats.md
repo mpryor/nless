@@ -1,3 +1,8 @@
+---
+title: "Supported formats: CSV, JSON, YAML, logs and more"
+description: "What nless can split into columns: CSV, TSV, JSON, YAML, web server and system logs, key=value pairs and the output of commands such as kubectl."
+---
+
 # Supported formats
 
 nless works out how to split your data when it opens it. Press `D` to see every way it can split the lines, with a preview, and to choose another. On the command line, `-d` chooses one.

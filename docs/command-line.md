@@ -1,3 +1,7 @@
+---
+description: "Every command-line option of nless, for opening files or a pipe with the filters, sort and columns already set, or without the app at all."
+---
+
 # Command-line options
 
 ```

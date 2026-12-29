@@ -1,3 +1,8 @@
+---
+title: "Install nless with Homebrew or Cargo"
+description: "Install nless, a terminal pager for CSV, JSON and logs, on Linux or macOS, with Homebrew, Cargo and other ways."
+---
+
 # Install
 
 nless is one program with no dependencies, for Linux and macOS on x86-64 and ARM. To try it without installing, open [nless.dev](https://nless.dev/), where it runs in the page.

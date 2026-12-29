@@ -1,3 +1,7 @@
+---
+description: "Break one column into several in nless, by a string, a regex, key=value pairs, JSON or a log format."
+---
+
 # Split a column
 
 A column delimiter (`d`) breaks one column into several. It can be a regex with capture groups, a string such as `&`, `kv` for key=value pairs, `json`, or a log format, and a split can be undone.

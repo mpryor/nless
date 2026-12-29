@@ -1,3 +1,8 @@
+---
+title: "Keys and mouse"
+description: "Every key in nless, a terminal pager with vi-like keys: moving, searching, sorting, filtering, grouping and exporting, and what the mouse does."
+---
+
 # Keys
 
 Every key in nless, and what the mouse does. These are the keys of the `vim` keymap, the default; [other keymaps](configuration.md#keymaps) can be chosen. Press `?` in nless to search this list. What you type after `:` is under [Commands and expressions](commands.md).

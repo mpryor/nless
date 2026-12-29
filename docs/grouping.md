@@ -1,3 +1,8 @@
+---
+title: "Count, sum and average per group or time bucket"
+description: "Group rows in the terminal with nless: counts, sums, averages, minimums and maximums per group, and groups by minute, hour or day."
+---
+
 # Groups and time buckets
 
 `U` groups the rows by the current column and counts them. Press it on more columns to add them to the key, and on a key column to take it out again. This page has the rules for the figures you can add to a group and for grouping by time. For a walk through it, see [Group and total rows](tutorials/pivoting.md).

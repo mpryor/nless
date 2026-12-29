@@ -1,4 +1,5 @@
 ---
+description: "What changed in each version of nless."
 hide:
   - toc
 ---

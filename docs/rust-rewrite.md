@@ -1,3 +1,8 @@
+---
+title: "What made the Rust rewrite of a Python TUI fast"
+description: "nless was rewritten from Python and Textual to Rust. What that did to its speed on a million rows, and which changes made the difference."
+---
+
 # What made the Rust rewrite fast
 
 nless 1.x was written in Python, on top of [Textual](https://textual.textualize.io/). nless 2.0 is the same program rewritten in Rust, with the same features and the same keys. On a CSV file with a million rows, this is the difference:

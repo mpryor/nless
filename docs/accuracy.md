@@ -1,3 +1,7 @@
+---
+description: "How nless orders columns and works out sums, and how to see that no line of the input was lost on the way."
+---
+
 # How the numbers are checked
 
 nless shows figures that people act on, so this page says how they are worked out: how a column is ordered, what goes into a sum, and how to see that no line was lost on the way. To try it on a file with mistakes in it, see [Check your numbers](tutorials/checking-numbers.md).

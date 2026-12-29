@@ -1,3 +1,7 @@
+---
+description: "The commands nless takes after a colon, and the expressions for filtering rows and computing columns."
+---
+
 # Commands and expressions
 
 Press `:` and type a command. [Type commands in ex mode](tutorials/ex-mode.md) is a short walk through the ones used most, and `?` in nless searches this list.

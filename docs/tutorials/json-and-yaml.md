@@ -1,3 +1,8 @@
+---
+title: "Read JSON and YAML as a table in the terminal"
+description: "Turn JSON lines, JSON and YAML into a table in the terminal with nless, and make columns of nested values."
+---
+
 # Read JSON and YAML
 
 Create a file called `events.jsonl`:

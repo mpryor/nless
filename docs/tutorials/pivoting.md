@@ -1,3 +1,8 @@
+---
+title: "Group and total rows in the terminal"
+description: "Group the rows of a CSV file by a column, count them and total them, in the terminal with nless."
+---
+
 # Group and total rows
 
 This tutorial uses the orders from [Explore a CSV file](csv.md).

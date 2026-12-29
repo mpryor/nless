@@ -1,4 +1,5 @@
 ---
+description: "Documentation of nless, a terminal pager that turns logs, CSV, JSON and command output into a table you can sort, filter and group."
 index: true
 ---
 

@@ -1,3 +1,8 @@
+---
+title: "Sort and filter kubectl output"
+description: "Pipe kubectl, docker or ps into nless to sort, filter and group what they print, as columns."
+---
+
 # Read kubectl output
 
 `kubectl`, `docker` and `ps` print tables lined up with spaces. nless splits them into columns.

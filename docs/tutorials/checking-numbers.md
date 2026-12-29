@@ -1,3 +1,8 @@
+---
+title: "Check the total of a messy CSV column"
+description: "See which lines were left out of a table and which cells were left out of a sum, with nless and a messy payments file."
+---
+
 # Check your numbers
 
 A total is only worth having when every row that should be in it is in it. nless can show where each line of the input went, which cells a sum left out and how a view was built, and it can write all of that down so that someone else gets the same answer from the same file.

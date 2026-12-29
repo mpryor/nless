@@ -1,3 +1,8 @@
+---
+title: "Debug a live web server from its access log"
+description: "Find out which endpoints of a web server fail while the requests come in, from its log, in the terminal."
+---
+
 # Debug a live web server
 
 Find out which endpoints fail while the requests come in. Start a log in one terminal:

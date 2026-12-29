@@ -1,3 +1,8 @@
+---
+title: "Filter and sort CSV, JSON and logs in a shell pipeline"
+description: "Use nless in the middle of a shell pipeline: as a filter without a screen, or to look at the data and pass it on."
+---
+
 # Use nless in a pipeline
 
 nless can stand in the middle of a pipeline: as a filter that never opens a screen, or as a step where you look at the data, change the view and pass it on.

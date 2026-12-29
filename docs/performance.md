@@ -1,3 +1,8 @@
+---
+title: "Performance on a million rows"
+description: "How long nless takes, and how much memory, to open, sort, filter and group a CSV file of a million rows."
+---
+
 # Performance
 
 How long nless takes, and how much memory, for a file of a million rows. The file is 83 MB of CSV with eight columns: names, numbers, dates and text.
