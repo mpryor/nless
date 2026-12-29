@@ -1,5 +1,5 @@
 site_name: nless
-site_url: https://mpryor.github.io/nless/
+site_url: https://docs.nless.dev/
 site_description: How to use nless, a terminal pager that turns any text into columns you can sort, filter and group
 repo_url: https://github.com/mpryor/nless
 repo_name: mpryor/nless

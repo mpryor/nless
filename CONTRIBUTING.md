@@ -7,7 +7,7 @@ cargo run --release -- tests/golden/inputs/people-1000.csv
 cargo test --release
 ```
 
-[How nless works inside](https://mpryor.github.io/nless/internals/) is a short tour of the code.
+[How nless works inside](https://docs.nless.dev/internals/) is a short tour of the code.
 
 ## Semantic Commit Messages
 Make sure to follow the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification when making commits.

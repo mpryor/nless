@@ -7,7 +7,7 @@ license = "MIT"
 readme = "README.md"
 repository = "https://github.com/mpryor/nless"
 homepage = "https://nless.dev/"
-documentation = "https://mpryor.github.io/nless/"
+documentation = "https://docs.nless.dev/"
 # What goes to crates.io, which takes 10 MB at most: the program without its
 # tests' data and the demos.
 include = ["/src/**", "/assets/**", "/CHANGELOG.md", "/README.md", "/LICENSE*"]

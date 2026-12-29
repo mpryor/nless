@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://nless.dev/"><img src="https://mpryor.github.io/nless/assets/mark.svg" width="96" height="96" alt="nless logo"/></a>
+  <a href="https://nless.dev/"><img src="https://docs.nless.dev/assets/mark.svg" width="96" height="96" alt="nless logo"/></a>
 </p>
 
 <h1 align="center">nless</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://mpryor.github.io/nless/assets/demo.webp" width="800px" alt="nless demo — search, filter, sort, and pivot streaming K8s events"/>
+  <img src="https://docs.nless.dev/assets/demo.webp" width="800px" alt="nless demo — search, filter, sort, and pivot streaming K8s events"/>
 </p>
 
 <p align="center">
@@ -22,9 +22,9 @@
 
 <p align="center">
   <a href="https://nless.dev/">Try it in your browser</a> ·
-  <a href="https://mpryor.github.io/nless/">Documentation</a> ·
-  <a href="https://mpryor.github.io/nless/tutorials/">Tutorials</a> ·
-  <a href="https://mpryor.github.io/nless/keybindings/">Keybindings</a> ·
+  <a href="https://docs.nless.dev/">Documentation</a> ·
+  <a href="https://docs.nless.dev/tutorials/">Tutorials</a> ·
+  <a href="https://docs.nless.dev/keybindings/">Keybindings</a> ·
   <a href="#installation">Install</a>
 </p>
 
@@ -73,7 +73,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>CSV — open, search, filter, sort, pivot</summary>
 
 <p align="center">
-  <img src="https://mpryor.github.io/nless/assets/demo-csv.webp" width="800px" alt="nless CSV demo — open a file, search, filter, sort, and pivot"/>
+  <img src="https://docs.nless.dev/assets/demo-csv.webp" width="800px" alt="nless CSV demo — open a file, search, filter, sort, and pivot"/>
 </p>
 
 </details>
@@ -82,7 +82,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>JSON — pipe in API responses, auto-detect keys as columns</summary>
 
 <p align="center">
-  <img src="https://mpryor.github.io/nless/assets/demo-json.webp" width="800px" alt="nless JSON demo — auto-detect JSON keys as columns"/>
+  <img src="https://docs.nless.dev/assets/demo-json.webp" width="800px" alt="nless JSON demo — auto-detect JSON keys as columns"/>
 </p>
 
 </details>
@@ -91,7 +91,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>Regex — parse raw logs into columns with named capture groups</summary>
 
 <p align="center">
-  <img src="https://mpryor.github.io/nless/assets/demo-regex.webp" width="800px" alt="nless regex demo — parse raw logs into structured columns"/>
+  <img src="https://docs.nless.dev/assets/demo-regex.webp" width="800px" alt="nless regex demo — parse raw logs into structured columns"/>
 </p>
 
 </details>
@@ -100,7 +100,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>Pipe mode — use nless as a pipeline stage</summary>
 
 <p align="center">
-  <img src="https://mpryor.github.io/nless/assets/demo-pipe.webp" width="800px" alt="nless pipe mode — filter, transform, and output as JSON"/>
+  <img src="https://docs.nless.dev/assets/demo-pipe.webp" width="800px" alt="nless pipe mode — filter, transform, and output as JSON"/>
 </p>
 
 </details>
@@ -110,7 +110,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 I frequently need to explore streaming tabular data: server logs, kubectl output, CSV exports, CI pipelines. None of the existing tools had exactly the feature set I wanted, so I built nless.
 
 - **Zero config** — pipe in anything and nless infers the structure.
-- **Fast** — written in Rust. A CSV of a million rows is loaded in about a tenth of a second, and a stream of 50,000 lines a second stays sorted, filtered and grouped as it arrives. [Measurements](https://mpryor.github.io/nless/performance/).
+- **Fast** — written in Rust. A CSV of a million rows is loaded in about a tenth of a second, and a stream of 50,000 lines a second stays sorted, filtered and grouped as it arrives. [Measurements](https://docs.nless.dev/performance/).
 - **Numbers you can check** — `=` recounts a view from its source lines and shows where every line went: parsed or not, filtered out, grouped. Cells that are not numbers are counted and reported, never guessed at, and a view can be exported as a recipe that rebuilds and checks it later.
 - **Stream-native** — built for data that's still arriving, with streaming features like tail mode, arrival timestamps, and time window filtering.
 - **Vi-native** — if you know Vim, nless should feel familiar. If you don't, choose from the other built-in keymaps or build your own. 
@@ -127,7 +127,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - **YAML & Kubernetes lists** — a YAML document is a row for each value with its full path, and `kubectl get pods -o json` or `-o yaml` is a row for each pod.
 - **Results you can check** — row accounting (`=`) shows where every line of the input went, `V` shows how a view was built, and `:recipe` exports it as a file that `nless --replay` rebuilds and checks without the TUI.
 - **Pipe mode** — use nless as a pipeline stage with `Q` to pipe and exit, or `--no-tui` for batch mode. Output as CSV, TSV, JSON Lines, raw lines, Markdown or HTML.
-- **Agent control (experimental)** — with `--listen`, an AI agent such as Claude Code can read the view you are looking at and open filtered, grouped or sorted views in a group of its own, with a log of all it did under `o`. Ask it to show you a row and it moves your cursor there. It works through the `nless-mcp` bridge that is installed with nless. See [Agent Control](https://mpryor.github.io/nless/agents/).
+- **Agent control (experimental)** — with `--listen`, an AI agent such as Claude Code can read the view you are looking at and open filtered, grouped or sorted views in a group of its own, with a log of all it did under `o`. Ask it to show you a row and it moves your cursor there. It works through the `nless-mcp` bridge that is installed with nless. See [Agent Control](https://docs.nless.dev/agents/).
 
 <details>
 <summary>All features</summary>
@@ -322,7 +322,7 @@ I frequently need to explore streaming tabular data: server logs, kubectl output
 - Click buffer tabs or group bar to switch
 - Menu bar for mouse-driven access to all actions
 
-See [all the keys](https://mpryor.github.io/nless/keybindings/), the [command-line options](https://mpryor.github.io/nless/command-line/) and the [tutorials](https://mpryor.github.io/nless/tutorials/) for more.
+See [all the keys](https://docs.nless.dev/keybindings/), the [command-line options](https://docs.nless.dev/command-line/) and the [tutorials](https://docs.nless.dev/tutorials/) for more.
 
 </details>
 
@@ -357,7 +357,7 @@ If nless doesn't have what you need, check out these other great tools:
 
 :white_check_mark: full support · :heavy_minus_sign: partial · :x: not supported
 
-Last checked December 2026. Corrections are welcome. For what sets nless apart from each tool, and when to choose the other one, see [How nless compares](https://mpryor.github.io/nless/comparisons/).
+Last checked December 2026. Corrections are welcome. For what sets nless apart from each tool, and when to choose the other one, see [How nless compares](https://docs.nless.dev/comparisons/).
 
 [^lnav-csv]: In the 0.15.0 beta, for CSV, TSV and similar files whose columns are declared in a format definition, and for metrics CSVs that start with a timestamp column.
 [^vd-sql]: On database sources such as SQLite, DuckDB and PostgreSQL, not on other files.
