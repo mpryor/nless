@@ -546,7 +546,6 @@ export function terminal(root) {
 
   // ---- the hand-over: the caption grows over the terminal, says whose turn it is, and shrinks into the cursor
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const shown = (node) => node.offsetWidth > 0;
   const cover = el('div', 'turn'), words = el('p', 'turn__say', 'Your turn');
   cover.setAttribute('aria-hidden', 'true');
   cover.append(words);
@@ -580,8 +579,8 @@ export function terminal(root) {
   const ready = () => { print('Your turn. This is nless itself, with made-up files, a machine and a cluster to look into. Try one, or type "help":', 'sh__say'); ideas(); show(); };
   function skip() {
     if (!playing) return;
-    const from = boxOf(shown(say) ? say : foot), leading = cover.isConnected;
-    round++; turn++; playing = false;
+    const from = boxOf(foot), leading = cover.isConnected;
+    round++; turn++; playing = false; root.removeAttribute('data-read');
     if (app) close();
     clearInterval(stream); stream = undefined; busy = false;
     past.textContent = ''; history.length = 0; back = 0; lineKeys.fresh(); set('');
@@ -589,10 +588,10 @@ export function terminal(root) {
     if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
     if (leading) lift(); else lead(from, 350);
   }
-  // each caption is wiped in from the left, so that a new one is seen
+  // each caption rises into its place, so that a new one is seen
   const caption = (text) => {
     say.textContent = text;
-    if (!still()) say.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    if (!still()) say.animate([{ opacity: 0, transform: 'translateY(45%)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   };
   async function play() {
     if (app || stream || busy || playing) return;
@@ -605,7 +604,7 @@ export function terminal(root) {
       for (const s of DEMO) {
         if (!on()) return;
         if (s.say) caption(s.say);
-        if (s.read) { await wait(s.read); if (!on()) return; }
+        if (s.read) { root.toggleAttribute('data-read', true); await wait(s.read); if (!on()) return; root.removeAttribute('data-read'); }
         if (s.type) {
           for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
           await wait(800); if (!on()) return;
@@ -619,9 +618,9 @@ export function terminal(root) {
         if (s.hold) await wait(s.hold);
       }
       if (!on()) return;
-      await lead(boxOf(shown(say) ? say : foot), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
+      await lead(boxOf(foot), 700, () => { if (app) close(); playing = false; history.length = 0; past.textContent = ''; chrome(); ready(); });
       return;
-    } catch { if (!on()) return; print('The demo could not be loaded. The shell still works, and nless will be tried again.', 'sh__err'); }
+    } catch { if (!on()) return; root.removeAttribute('data-read'); print('The demo could not be loaded. The shell still works, and nless will be tried again.', 'sh__err'); }
     if (!on()) return;
     playing = false; history.length = 0; ready(); chrome();
   }

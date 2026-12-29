@@ -138,15 +138,19 @@ html[data-full] { overflow: hidden; }
 /* The hand-over after the demo: the caption grows over the terminal and shrinks into the cursor */
 .turn { position: absolute; inset: 0; display: grid; place-items: center; background: var(--color-accent); color: var(--color-accent-ink); cursor: text; }
 .turn__say { margin: 0; font-family: var(--font-display); font-stretch: 82%; font-weight: 700; font-size: clamp(3.5rem, 13cqi, 11rem); line-height: 1; white-space: nowrap; }
-/* In the demo the caption is what to read first: above the output, on the green */
-[data-state="demo"] .foot { order: -1; padding-left: 0; border-top: 0; border-bottom: 1px solid var(--color-ground-rule); }
-[data-state="demo"] .foot__say { align-self: stretch; display: flex; align-items: center; padding: 0.1em var(--space-md) 0; background: var(--color-accent); color: var(--color-accent-ink); font-size: 1.25rem; font-weight: 700; }
-[data-state="demo"] .foot__say:empty { display: none; }
+/* In the demo the caption is a headline over the whole width, not a label in the terminal: read it, then watch what it says */
+[data-state="demo"] .foot { order: -1; min-height: 76px; padding-left: 0; border-top: 0; background: var(--color-accent); color: var(--color-accent-ink); }
+[data-state="demo"] .foot__say { padding: 0.1em var(--space-md) 0; color: inherit; font-family: var(--font-display); font-stretch: 82%; font-size: clamp(1.75rem, 3.2cqi, 2.5rem); font-weight: 700; line-height: 1; letter-spacing: -0.015em; text-wrap: balance; }
+/* while there is a caption to read, the rest waits */
+.term, .agent { transition: opacity var(--dur-short) var(--ease-out); }
+[data-read] > .term, [data-read] > .agent { opacity: 0.35; }
 .foot__acts { display: flex; flex: none; }
 .foot button { min-height: 48px; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-on-ground-2); white-space: nowrap; cursor: pointer; }
 .foot button:hover { background: var(--color-ground-3); color: var(--color-on-ground); }
 .foot button:active { background: var(--color-ground-2); }
 .foot button:focus-visible { outline-offset: -3px; }
+[data-state="demo"] .foot button:not(:hover) { color: inherit; }
+[data-state="demo"] .foot button:not(:hover):focus-visible { outline-color: currentColor; }
 [data-state="nless"] .foot { padding-left: 0; }
 .foot kbd { color: var(--color-ground-signal); border-color: var(--color-ground-rule); }
 
@@ -197,7 +201,9 @@ html[data-full] { overflow: hidden; }
   .foot button { min-height: 44px; padding: 0 0.55rem; }
   .foot__full span, [data-state="demo"] .foot__full { display: none; }
   .copied { bottom: calc(44px + var(--space-xs)); right: var(--space-xs); }
-  [data-state="demo"] .foot__say { padding-inline: var(--space-xs); font-size: 1rem; }
+  /* room for two lines, so that the terminal keeps its size from one caption to the next */
+  [data-state="demo"] .foot { min-height: 68px; }
+  [data-state="demo"] .foot__say { padding-inline: var(--space-sm) 0; font-size: 1.5rem; }
   [data-state="nless"] .foot__acts { flex: 1; justify-content: space-between; }
   .facts { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-lg); }
   .facts div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); padding: var(--space-xs) 0; border: 0; line-height: 1.45; }
