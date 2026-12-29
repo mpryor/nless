@@ -3,7 +3,7 @@
 [project]
 name = "nothing-less"
 dynamic = ["version"]
-description = "A TUI pager for exploring and analyzing tabular data with vi-like keybindings"
+description = "A TUI for analyzing CSV, logs and JSON in the terminal: sort, filter and group files or live output"
 authors = [
     {name = "Matt Pryor", email = "mapryor1991@yahoo.com"}
 ]

@@ -39,6 +39,8 @@ nav:
       - Install: install.md
       - Getting started: getting-started.md
       - How do I…?: how-to.md
+      - Analyze log files: analyze-logs.md
+      - Analyze CSV files: analyze-csv.md
       - Supported formats: formats.md
       - Working with an agent: agents.md
       - Compared with other tools: comparisons.md
