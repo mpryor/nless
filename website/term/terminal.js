@@ -18,13 +18,19 @@ const DEMO = [
   { stop: true, hold: 300 },
   { say: 'But what if you want to analyze it?', read: true, hold: 500 },
   { again: ' | nless', say: 'Try that again, with nless.', read: true },
-  { hold: 4800, say: `That’s ${RATE.toLocaleString('en')} lines a second, already in columns.` },
+  { hold: 4800, say: () => {
+    const all = `nless turns ${RATE.toLocaleString('en')} logs a second into a table`, able = 'can be sorted, filtered, searched, and more';
+    return tight() ? [`${all}.`, `It ${able}.`] : [`${all} that ${able}.`];
+  } },
   { say: 'Let’s move over to the path column.', read: true }, { key: 'l', hold: 700 }, { key: 'l', hold: 1500 },
   { key: 'U', hold: 5600, say: 'Now press U. It counts each path, live.', read: true },
   { quit: true },
   { type: 'tail access.log', raw: true, hold: 2400, say: 'Files work too. Here’s the end of an access log.', read: true },
   { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Now open all of it in nless.', read: true },
-  { hold: 4200, say: `${ROWS.toLocaleString('en')} requests. It knew the format by itself.` },
+  { hold: 4200, say: () => {
+    const all = `${ROWS.toLocaleString('en')} requests.`;
+    return tight() ? [all, 'nless inferred the format and made columns, again.'] : [`${all} nless inferred the format and turned them into columns, again.`];
+  } },
   { keys: ':filter status ^5', hold: 1100, say: 'Let’s keep only the server errors.', read: true },
   { key: 'Enter', hold: 4600, say: 'There they are, in a tab of their own.' },
   { quit: true },
@@ -41,6 +47,8 @@ const READ = 800;
 const PALETTE = { '#121212': '', '#0178d4': 'var(--color-accent)', '#343f49': 'var(--color-ground-3)' };
 const colour = (c) => PALETTE[c?.toLowerCase()] ?? c;
 const narrow = () => innerWidth < 640;
+// Where a long caption takes more than the two lines its band has room for, and is said in two parts
+const tight = () => innerWidth < 1000;
 // An icon, drawn in the lines of those on the rest of the page
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 20 20', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true' })) s.setAttribute(k, v); s.append(...d.split('|').map((one) => { const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', one); return p; })); return s; };
 const ICONS = { you: 'M10 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2z|M3 17.5c0-3.3 3-5 7-5s7 1.7 7 5', agent: 'M8.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z|M15.5 12.5v5|M13 15h5', larger: 'M12 3h5v5M17 3l-5.5 5.5M8 17H3v-5M3 17l5.5-5.5', smaller: 'M17 8.5h-5.5V3M11.5 8.5L17 3M3 11.5h5.5V17M8.5 11.5L3 17' };
@@ -619,7 +627,8 @@ export function terminal(root) {
         if (!on()) return;
         // what a caption says about a result is read with the result in view
         root.toggleAttribute('data-read', !!s.read);
-        if (s.say) { await caption(s.say, on); if (!on()) return; await wait(READ); if (!on()) return; root.removeAttribute('data-read'); }
+        for (const text of typeof s.say === 'function' ? s.say() : s.say ? [s.say] : []) { await caption(text, on); if (!on()) return; await wait(READ); if (!on()) return; }
+        root.removeAttribute('data-read');
         root.toggleAttribute('data-watch', true);
         if (s.stop && stream) stop();
         if (s.type || s.again) {
