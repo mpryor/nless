@@ -11,14 +11,19 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const BOLD = 1, DIM = 2, ITALIC = 4, UNDER = 8, REVERSE = 64;
 const SHIFT = 1, CTRL = 2, ALT = 4;
 
-// `say` is typed out, as someone beside you would say it, and with `read` nothing moves until it is read; `hold` is time to look at the result
+// `say` is typed out, as someone beside you would say it, and with `read` nothing moves until it is read; `hold` is time to look at the result;
+// `raw` is a command without nless, for what it is like before, and `again` is the last command with something added
 const DEMO = [
-  { type: 'kubectl logs -f pod1234 | nless', say: 'Say you have a log. Pipe it into nless.', read: true },
+  { type: 'kubectl logs -f pod1234', raw: true, hold: 3200, say: 'Let’s say you have a log.', read: true },
+  { stop: true, hold: 300 },
+  { say: 'But what if you want to analyze it?', read: true, hold: 500 },
+  { again: ' | nless', say: 'Try that again, with nless.', read: true },
   { hold: 4800, say: `That’s ${RATE.toLocaleString('en')} lines a second, already in columns.` },
   { say: 'Let’s move over to the path column.', read: true }, { key: 'l', hold: 700 }, { key: 'l', hold: 1500 },
   { key: 'U', hold: 5600, say: 'Now press U. It counts each path, live.', read: true },
   { quit: true },
-  { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Files work too. Here’s a big access log.', read: true },
+  { type: 'tail access.log', raw: true, hold: 2400, say: 'Files work too. Here’s the end of an access log.', read: true },
+  { type: () => (narrow() ? 'nless access.log -c "path|status"' : 'nless access.log'), say: 'Now open all of it in nless.', read: true },
   { hold: 4200, say: `${ROWS.toLocaleString('en')} requests. It knew the format by itself.` },
   { keys: ':filter status ^5', hold: 1100, say: 'Let’s keep only the server errors.', read: true },
   { key: 'Enter', hold: 4600, say: 'There they are, in a tab of their own.' },
@@ -616,17 +621,20 @@ export function terminal(root) {
         root.toggleAttribute('data-read', !!s.read);
         if (s.say) { await caption(s.say, on); if (!on()) return; await wait(READ); if (!on()) return; root.removeAttribute('data-read'); }
         root.toggleAttribute('data-watch', true);
-        if (s.type) {
-          for (const c of typeof s.type === 'function' ? s.type() : s.type) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
+        if (s.stop && stream) stop();
+        if (s.type || s.again) {
+          if (s.again) { set(history.at(-1)); await wait(700); if (!on()) return; }
+          for (const c of s.again ?? (typeof s.type === 'function' ? s.type() : s.type)) { set(line + c); await wait(45 + Math.random() * 50); if (!on()) return; }
           await wait(800); if (!on()) return;
           if (s.settle) settle();
           await submit(); if (!on()) return;
-          if (!app) throw new Error('nless.wasm');
+          if (!app && !s.raw) throw new Error('nless.wasm');
         }
         if (s.keys) for (const c of s.keys) { app.key(c); step(); await wait(130); if (!on()) return; }
         if (s.key) { app.key(s.key); step(); }
         if (s.ask !== undefined && app.questions) { await question(app.questions[s.ask], true); if (!on()) return; }
         if (s.quit) for (let i = 0; app && i < 5; i++) { app.key('q'); step(); await wait(450); if (!on()) return; }
+        if (s.quit) past.textContent = '';
         if (s.hold) await wait(s.say && !s.read ? s.hold - 1500 : s.hold);
       }
       if (!on()) return;
