@@ -1,11 +1,16 @@
+<p align="center">
+  <a href="https://nless.dev/"><img src="https://mpryor.github.io/nless/assets/mark.svg" width="96" height="96" alt="nless logo"/></a>
+</p>
+
 <h1 align="center">nless</h1>
 
 <p align="center">
-  <strong>excel for your logs</strong> — pipe in **anything**, wrangle it into columns.
+  <strong>Wrangle <em>any</em> text into columns</strong><br/>
+  A terminal pager that sorts, filters and groups files and live output.
 </p>
 
 <p align="center">
-  <img src="./docs/assets/demo.webp" width="800px" alt="nless demo — search, filter, sort, and pivot streaming K8s events"/>
+  <img src="https://mpryor.github.io/nless/assets/demo.webp" width="800px" alt="nless demo — search, filter, sort, and pivot streaming K8s events"/>
 </p>
 
 <p align="center">
@@ -67,7 +72,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>CSV — open, search, filter, sort, pivot</summary>
 
 <p align="center">
-  <img src="./docs/assets/demo-csv.webp" width="800px" alt="nless CSV demo — open a file, search, filter, sort, and pivot"/>
+  <img src="https://mpryor.github.io/nless/assets/demo-csv.webp" width="800px" alt="nless CSV demo — open a file, search, filter, sort, and pivot"/>
 </p>
 
 </details>
@@ -76,7 +81,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>JSON — pipe in API responses, auto-detect keys as columns</summary>
 
 <p align="center">
-  <img src="./docs/assets/demo-json.webp" width="800px" alt="nless JSON demo — auto-detect JSON keys as columns"/>
+  <img src="https://mpryor.github.io/nless/assets/demo-json.webp" width="800px" alt="nless JSON demo — auto-detect JSON keys as columns"/>
 </p>
 
 </details>
@@ -85,7 +90,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>Regex — parse raw logs into columns with named capture groups</summary>
 
 <p align="center">
-  <img src="./docs/assets/demo-regex.webp" width="800px" alt="nless regex demo — parse raw logs into structured columns"/>
+  <img src="https://mpryor.github.io/nless/assets/demo-regex.webp" width="800px" alt="nless regex demo — parse raw logs into structured columns"/>
 </p>
 
 </details>
@@ -94,7 +99,7 @@ Press `?` inside nless to view all keybindings, and `/` there to search them.
 <summary>Pipe mode — use nless as a pipeline stage</summary>
 
 <p align="center">
-  <img src="./docs/assets/demo-pipe.webp" width="800px" alt="nless pipe mode — filter, transform, and output as JSON"/>
+  <img src="https://mpryor.github.io/nless/assets/demo-pipe.webp" width="800px" alt="nless pipe mode — filter, transform, and output as JSON"/>
 </p>
 
 </details>
