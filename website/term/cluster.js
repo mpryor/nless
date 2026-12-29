@@ -145,6 +145,11 @@ function state(p, now) {
   return { text: 'Running', phase: 'Running', ready: true };
 }
 let last = born;
+/** Have the broken pods wait between two restarts, for the demo: when it lists them does not decide what it finds. */
+export function settle() {
+  advance();
+  for (const p of pods) if (p.fate === 'crash' && p.at < born) { p.ready -= (14000 - ((last - p.ready) % CYCLE) + CYCLE) % CYCLE; p.turns = Math.floor((last - p.ready) / CYCLE); p.restarted = last - 14000; }
+}
 /** Bring the cluster up to now, as its controllers would have. */
 function advance() {
   const now = Date.now(), by = Math.max(250, (now - last) / 400);
